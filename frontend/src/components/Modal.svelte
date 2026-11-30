@@ -9,9 +9,18 @@
   export let description = '';
   export let size = 'medium';
   export let closeOnBackdrop = true;
+  export let closeDisabled = false;
+
+  /** @type {HTMLDialogElement} */
+  let dialog;
+
+  $: if (dialog) {
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }
 
   function closeModal() {
-    dispatch('close');
+    if (!closeDisabled) dispatch('close');
   }
 
   /**
@@ -26,88 +35,76 @@
     }
   }
 
-  /**
-   * @param {KeyboardEvent} event
-   */
-  function handleKeydown(event) {
-    if (event.key === 'Escape' && open) {
-      closeModal();
-    }
+  /** @param {Event} event */
+  function handleCancel(event) {
+    event.preventDefault();
+    closeModal();
   }
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<dialog
+  bind:this={dialog}
+  class="modal"
+  class:small={size === 'small'}
+  class:large={size === 'large'}
+  aria-labelledby="modal-title"
+  on:click={handleBackdropClick}
+  on:cancel={handleCancel}
+>
+  {#if open}
+    <header class="modal-header">
+      <div class="header-content">
+        <h2 id="modal-title">{title}</h2>
 
-{#if open}
-  <div
-    class="modal-backdrop"
-    on:click={handleBackdropClick}
-    role="presentation"
-  >
-    <section
-      class="modal"
-      class:small={size === 'small'}
-      class:large={size === 'large'}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-      on:click|stopPropagation
-    >
-      <header class="modal-header">
-        <div class="header-content">
-          <h2 id="modal-title">{title}</h2>
-
-          {#if description}
-            <p>{description}</p>
-          {/if}
-        </div>
-
-        <button
-          type="button"
-          class="close-button"
-          on:click={closeModal}
-          aria-label="Fechar janela"
-        >
-          ×
-        </button>
-      </header>
-
-      <div class="modal-body">
-        <slot />
+        {#if description}
+          <p>{description}</p>
+        {/if}
       </div>
 
-      <footer class="modal-footer">
-        <slot name="footer" />
-      </footer>
-    </section>
-  </div>
-{/if}
+      <button
+        type="button"
+        class="close-button"
+        on:click={closeModal}
+        disabled={closeDisabled}
+        aria-label="Fechar janela"
+      >
+        ×
+      </button>
+    </header>
+
+    <div class="modal-body">
+      <slot />
+    </div>
+
+    <footer class="modal-footer">
+      <slot name="footer" />
+    </footer>
+  {/if}
+</dialog>
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
+  .modal::backdrop {
     background: rgba(20, 35, 30, 0.48);
     backdrop-filter: blur(3px);
-    overflow-y: auto;
   }
 
   .modal {
-    width: 100%;
+    width: calc(100% - 48px);
     max-width: 560px;
     max-height: calc(100vh - 48px);
-    display: flex;
+    margin: auto;
     flex-direction: column;
+    color: var(--color-text);
     background: var(--color-surface);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: 0 12px 40px rgba(20, 35, 30, 0.16);
-    animation: modal-enter 0.2s ease;
     overflow: hidden;
+  }
+
+  .modal[open] {
+    display: flex;
+    animation: modal-enter 0.2s ease;
   }
 
   .modal.small {
@@ -194,15 +191,10 @@
   }
 
   @media (max-width: 600px) {
-    .modal-backdrop {
-      align-items: flex-end;
-      padding: 12px;
-    }
-
     .modal,
     .modal.small,
     .modal.large {
-      max-width: 100%;
+      width: calc(100% - 24px);
       max-height: 90vh;
     }
 

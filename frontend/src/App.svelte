@@ -1,10 +1,18 @@
 <script>
+  import { onMount } from 'svelte';
+  import { sessao } from './api.js';
+  import Login from './pages/Login.svelte';
   import Dashboard from './pages/Dashboard.svelte';
   import TCCs from './pages/TCCs.svelte';
   import Alunos from './pages/Alunos.svelte';
 
 
-  let paginaAtual = 'Dashboard';
+  /** @type {import('./api.js').Usuario | null} */
+  let usuario = null;
+  let paginaAtual = 'TCCs';
+  let carregando = true;
+  let saindo = false;
+  let erroSessao = '';
 
   const menu = [
     {
@@ -25,6 +33,47 @@
       ]
     }
   ];
+
+  const perfilNomes = {
+    administrador: 'Administrador',
+    orientador: 'Orientador',
+    aluno: 'Aluno'
+  };
+
+  $: itensPermitidos = usuario?.papel === 'aluno' ? ['TCCs'] : ['Dashboard', 'TCCs', 'Alunos'];
+
+  /** @param {import('./api.js').Usuario | null} perfil */
+  function abrirSessao(perfil) {
+    usuario = perfil;
+    paginaAtual = perfil?.papel === 'administrador' ? 'Dashboard' : 'TCCs';
+    erroSessao = '';
+  }
+
+  async function carregarSessao() {
+    carregando = true;
+    erroSessao = '';
+    try {
+      abrirSessao(await sessao());
+    } catch (error) {
+      erroSessao = error instanceof Error ? error.message : 'Não foi possível consultar a sessão.';
+    } finally {
+      carregando = false;
+    }
+  }
+
+  async function sair() {
+    saindo = true;
+    erroSessao = '';
+    try {
+      abrirSessao(await sessao('logout'));
+    } catch (error) {
+      erroSessao = error instanceof Error ? error.message : 'Não foi possível sair.';
+    } finally {
+      saindo = false;
+    }
+  }
+
+  onMount(() => { void carregarSessao(); });
 </script>
 
 <svelte:head>
@@ -41,6 +90,18 @@
   />
 </svelte:head>
 
+{#if carregando || (erroSessao && !usuario)}
+  <main class="session-message">
+    {#if carregando}
+      <p role="status">Carregando sessão…</p>
+    {:else}
+      <p role="alert">{erroSessao}</p>
+      <button class="logout" onclick={carregarSessao}>Tentar novamente</button>
+    {/if}
+  </main>
+{:else if !usuario}
+  <Login onLogin={abrirSessao} />
+{:else}
 <div class="app-layout">
   <aside class="sidebar">
     <div class="sidebar-top">
@@ -48,20 +109,26 @@
 
       <nav>
         {#each menu as grupo}
+          {@const itens = usuario.papel === 'administrador'
+            ? grupo.itens
+            : grupo.itens.filter((item) => itensPermitidos.includes(item.nome))}
+          {#if itens.length}
           <div class="menu-group">
             <span class="group-title">{grupo.grupo}</span>
 
-            {#each grupo.itens as item}
+            {#each itens as item}
               <button
                 class:active={paginaAtual === item.nome}
                 class="menu-item"
+                aria-label={item.nome}
                 onclick={() => paginaAtual = item.nome}
               >
-                <span class="menu-icon">{item.icone}</span>
+                <span class="menu-icon" aria-hidden="true">{item.icone}</span>
                 <span>{item.nome}</span>
               </button>
             {/each}
           </div>
+          {/if}
         {/each}
       </nav>
     </div>
@@ -77,54 +144,35 @@
   <main class="main-area">
     <header class="header">
       <div class="breadcrumb">
-        <span>Início</span>
-        <span class="breadcrumb-separator">/</span>
         <strong>{paginaAtual}</strong>
       </div>
 
       <div class="header-actions">
-        <span class="header-date">
-          Painel de gerenciamento
-        </span>
-
-        <div class="profile">
-          <div class="profile-avatar">A</div>
+        <div class="profile" title={`${usuario.nome} (${perfilNomes[usuario.papel]})`}>
+          <div class="profile-avatar" aria-hidden="true">{usuario.nome.charAt(0).toUpperCase()}</div>
           <div class="profile-info">
-            <strong>Administrador</strong>
-            <span>Gestão acadêmica</span>
+            <strong>{usuario.nome}</strong>
+            <span>{perfilNomes[usuario.papel]}</span>
           </div>
         </div>
+        <button class="logout" type="button" onclick={sair} disabled={saindo}>
+          {saindo ? 'Saindo…' : 'Sair'}
+        </button>
       </div>
     </header>
 
-    
     <section class="page-content">
-      {#if paginaAtual === 'Dashboard'}
-        <Dashboard />
-
-      {:else if paginaAtual === 'TCCs'}
-        <TCCs />
-
-      {:else}
-        <div class="page-heading">
-          <div>
-            <span class="eyebrow">GERENCIAMENTO</span>
-            <h1>{paginaAtual}</h1>
-            <p>Área reservada para o módulo {paginaAtual}.</p>
-          </div>
-        </div>
+      {#if erroSessao}
+        <p class="session-error" role="alert">{erroSessao}</p>
       {/if}
-    </section>
-
-    <section class="page-content">
       {#if paginaAtual === 'Dashboard'}
         <Dashboard />
 
       {:else if paginaAtual === 'TCCs'}
-        <TCCs />
+        <TCCs papel={usuario.papel} />
 
       {:else if paginaAtual === 'Alunos'}
-        <Alunos />
+        <Alunos orientador={usuario.papel === 'orientador'} />
 
       {:else}
         <div class="page-heading">
@@ -139,8 +187,34 @@
 
   </main>
 </div>
+{/if}
 
 <style>
+  .session-message {
+    display: flex;
+    min-height: 100vh;
+    gap: 14px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 18px;
+  }
+
+  .session-error {
+    color: #9b3434;
+    margin-bottom: 16px;
+  }
+
+  .logout {
+    padding: 7px 13px;
+    border: 1px solid #aebfb7;
+    border-radius: var(--radius-sm);
+    background: white;
+    color: var(--color-primary);
+  }
+
+  .logout:hover { background: var(--color-mint); }
+
   .app-layout {
     display: flex;
     min-height: 100vh;
@@ -269,10 +343,6 @@
     color: var(--color-text);
   }
 
-  .breadcrumb-separator {
-    color: #C4CEC8;
-  }
-
   .header-actions,
   .profile {
     display: flex;
@@ -280,12 +350,7 @@
   }
 
   .header-actions {
-    gap: 25px;
-  }
-
-  .header-date {
-    font-size: 12px;
-    color: var(--color-text-secondary);
+    gap: 14px;
   }
 
   .profile {
@@ -364,7 +429,6 @@
       padding: 0 16px;
     }
 
-    .header-date,
     .profile-info {
       display: none;
     }

@@ -1,6 +1,7 @@
 
 <script>
     import { onMount } from 'svelte';
+    import { requestApi } from '../api.js';
     import StatCard from '../components/StatCard.svelte';
 
     /**
@@ -18,7 +19,6 @@
      * @property {Record<string, number>} por_unidade_academica
      */
 
-    const API_URL = 'http://127.0.0.1:8000/api/tccs/estatisticas/';
 
     /** @type {Estatisticas | null} */
     let estatisticas = null;
@@ -155,7 +155,7 @@
         erro = '';
 
         try {
-            const resposta = await fetch(API_URL);
+            const resposta = await requestApi('tccs/estatisticas/');
 
             if (!resposta.ok) {
                 throw new Error(
