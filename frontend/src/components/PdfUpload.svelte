@@ -48,7 +48,7 @@
 
   <small id={`${id}-hint`}>
     {#if existingUrl}
-      <a href={existingUrl}>Baixar arquivo atual</a>.
+      <a href={existingUrl} target="_blank" rel="noreferrer">Abrir arquivo atual</a>.
       Selecione um PDF para substituí-lo.
     {:else}
       Anexo opcional. Formato aceito: PDF.

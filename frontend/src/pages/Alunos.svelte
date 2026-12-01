@@ -2,8 +2,7 @@
 <script>
   import { onMount } from 'svelte';
 
-  import { requestApi } from '../api.js';
-  export let orientador = false;
+  const API = 'http://127.0.0.1:8000/api';
 
   /**
    * @typedef {{id: number, nome: string, sigla: string, codigo: string}} Curso
@@ -35,7 +34,7 @@
     
   /** @param {string} endpoint */
   async function getData(endpoint) {
-    const response = await requestApi(`${endpoint}/`);
+    const response = await fetch(`${API}/${endpoint}/`);
 
     if (!response.ok) {
       throw new Error(`Erro ao carregar ${endpoint}.`);
@@ -163,7 +162,7 @@
     <div>
       <span class="eyebrow">GERENCIAMENTO</span>
       <h1>Alunos</h1>
-      <p>{orientador ? 'Consulte os alunos que você orienta e seus respectivos cursos.' : 'Consulte os alunos cadastrados e seus respectivos cursos.'}</p>
+      <p>Consulte os alunos cadastrados e seus respectivos cursos.</p>
     </div>
 
     <button
@@ -189,7 +188,7 @@
       <div>
         <span>Total de alunos</span>
         <strong>{totalAlunos}</strong>
-        <small>{orientador ? 'Alunos dos seus TCCs' : 'Alunos cadastrados no sistema'}</small>
+        <small>Alunos cadastrados no sistema</small>
       </div>
       <div class="summary-icon">♙</div>
     </article>
@@ -209,7 +208,7 @@
 
     <div class="section-heading">
       <div>
-        <h2>{orientador ? 'Alunos orientados' : 'Alunos cadastrados'}</h2>
+        <h2>Alunos cadastrados</h2>
         <p>{filteredAlunos.length} registro(s) encontrado(s)</p>
       </div>
     </div>

@@ -1,8 +1,4 @@
-from pathlib import Path
-
-from django.conf import settings
 from django.db import models
-from django.urls import reverse
 
 class UnidadeAcademica(models.Model):
     nome = models.CharField(max_length=255)
@@ -28,9 +24,6 @@ class Curso(models.Model):
         return f"{self.nome} ({self.codigo})"
 
 class Aluno(models.Model):
-    usuario = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='aluno',
-    )
     nome = models.CharField(max_length=255)
     matricula = models.CharField(max_length=50, unique=True)
     curso = models.ForeignKey(Curso, on_delete=models.CASCADE, related_name='alunos')
@@ -39,9 +32,6 @@ class Aluno(models.Model):
         return f"{self.nome} ({self.matricula})"
 
 class Professor(models.Model):
-    usuario = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='professor',
-    )
     nome = models.CharField(max_length=255)
     departamento = models.ForeignKey(Departamento, on_delete=models.CASCADE, related_name='professores')
 
@@ -49,16 +39,11 @@ class Professor(models.Model):
         return f"{self.nome} ({self.departamento.sigla})"
 
 class TCC(models.Model):
-    EM_ELABORACAO = '0'
-    ENVIADO = '1'
-    APROVADO = '2'
-    REPROVADO = '3'
-
     STATUS_CHOICES = [
-        (EM_ELABORACAO, 'Em Elaboração'),
-        (ENVIADO, 'Enviado'),
-        (APROVADO, 'Aprovado'),
-        (REPROVADO, 'Reprovado'),
+        ('0', 'Em Elaboração'),
+        ('1', 'Enviado'),
+        ('2', 'Aprovado'),
+        ('3', 'Reprovado'),
     ]
 
     TIPO_CHOICES = [
@@ -93,7 +78,6 @@ class TCC(models.Model):
         ('2025/2', '2025/2'),
 
         ('2026/1', '2026/1'),
-        ('2026/2', '2026/2'),
     ]
 
     titulo = models.CharField(max_length=255)
@@ -106,30 +90,14 @@ class TCC(models.Model):
     orientador = models.ForeignKey(Professor, on_delete=models.CASCADE, related_name='tccs_orientados')
     coorientador = models.ForeignKey(Professor, on_delete=models.SET_NULL, related_name='tccs_coorientados', null=True, blank=True)
     
-    presidente = models.ForeignKey(
-        Professor, on_delete=models.CASCADE, related_name='tccs_presididos', null=True, blank=True,
-    )
-    primeiro_membro = models.ForeignKey(
-        Professor, on_delete=models.CASCADE, related_name='tccs_membro1', null=True, blank=True,
-    )
-    segundo_membro = models.ForeignKey(
-        Professor, on_delete=models.CASCADE, related_name='tccs_membro2', null=True, blank=True,
-    )
+    presidente = models.ForeignKey(Professor, on_delete=models.CASCADE, related_name='tccs_presididos')
+    primeiro_membro = models.ForeignKey(Professor, on_delete=models.CASCADE, related_name='tccs_membro1')
+    segundo_membro = models.ForeignKey(Professor, on_delete=models.CASCADE, related_name='tccs_membro2')
     
     semestre_letivo_defesa = models.CharField(max_length=10, choices=SEMESTRE_CHOICES, null=True, blank=True)
-    data_defesa = models.DateField(null=True, blank=True)
-    horario_defesa = models.TimeField(null=True, blank=True)
-    local_defesa = models.CharField(max_length=255, blank=True)
     
-    status = models.CharField(max_length=1, choices=STATUS_CHOICES, default=EM_ELABORACAO)
-    justificativa = models.TextField(blank=True)
+    status = models.CharField(max_length=1, choices=STATUS_CHOICES, default='0')
     arquivo = models.FileField(upload_to='tccs/', null=True, blank=True)
-
-    @property
-    def url_arquivo(self):
-        if not self.arquivo:
-            return None
-        return reverse('tcc-arquivo', kwargs={'pk': self.pk, 'nome': Path(self.arquivo.name).name})
 
     def __str__(self):
         return self.titulo

@@ -4,14 +4,6 @@
   import Modal from '../components/Modal.svelte';
   import PdfUpload from '../components/PdfUpload.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
-  import { getApiError, requestApi } from '../api.js';
-
-  /** @type {import('../api.js').Usuario['papel']} */
-  export let papel;
-
-  $: alunoLogado = papel === 'aluno';
-  $: administrador = papel === 'administrador';
-  $: orientadorLogado = papel === 'orientador';
 
   /** @typedef {{ id: number; nome: string; matricula?: string }} Registro */
   /** @typedef {{
@@ -24,14 +16,10 @@
    * aluno: number | string;
    * orientador: number | string;
    * coorientador: number | string | null;
-   * presidente: number | string | null;
-   * primeiro_membro: number | string | null;
-   * segundo_membro: number | string | null;
+   * presidente: number | string;
+   * primeiro_membro: number | string;
+   * segundo_membro: number | string;
    * semestre_letivo_defesa: string | null;
-   * data_defesa: string | null;
-   * horario_defesa: string | null;
-   * local_defesa: string;
-   * justificativa: string;
    * status: '0' | '1' | '2' | '3';
    * tipo_display?: string;
    * idioma_display?: string;
@@ -42,10 +30,11 @@
    * idioma: string; aluno: string | number; orientador: string | number;
    * coorientador: string | number; presidente: string | number;
    * primeiro_membro: string | number; segundo_membro: string | number;
-   * semestre_letivo_defesa: string; data_defesa: string; horario_defesa: string;
-   * local_defesa: string; status: string;
+   * semestre_letivo_defesa: string; status: string;
    * }} FormularioTCC */
   /** @typedef {{ nome?: string }} RegistroRelacionado */
+
+  const API = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
 
   const STATUS_OPTIONS = [
     { value: '0', label: 'Em Elaboração' },
@@ -68,22 +57,8 @@
 
   const SEMESTRES = [
     '2020/1', '2020/2', '2021/1', '2021/2', '2022/1', '2022/2',
-    '2023/1', '2023/2', '2024/1', '2024/2', '2025/1', '2025/2', '2026/1', '2026/2'
+    '2023/1', '2023/2', '2024/1', '2024/2', '2025/1', '2025/2', '2026/1'
   ];
-
-  const titulosFluxo = {
-    enviar: 'Enviar para avaliação',
-    aprovar: 'Avaliar envio',
-    reprovar: 'Avaliar envio',
-    reabrir: 'Reabrir para correção'
-  };
-
-  const resultadoFluxo = {
-    enviar: 'TCC enviado ao orientador. A edição fica bloqueada até uma reabertura.',
-    aprovar: 'TCC aprovado.',
-    reprovar: 'TCC reprovado. Você pode reabri-lo para o aluno fazer as correções.',
-    reabrir: 'TCC reaberto. O aluno já pode editar os dados da banca e da defesa.'
-  };
 
   /** @type {TCC[]} */
   let tccs = [];
@@ -107,29 +82,34 @@
   let filtroIdioma = '';
   let currentPage = 1;
   const pageSize = 10;
-  /** @type {'create' | 'edit' | 'details' | 'status' | 'fluxo' | null} */
+  /** @type {'create' | 'edit' | 'details' | 'status' | null} */
   let modal = null;
   /** @type {TCC | null} */
   let selectedTcc = null;
   /** @type {File | null} */
   let arquivo = null;
   let novoStatus = '';
-  /** @type {keyof typeof titulosFluxo} */
-  let acaoFluxo = 'enviar';
-  let justificativa = '';
 
   /** @returns {FormularioTCC} */
   function createEmptyForm() {
     return {
       titulo: '', resumo: '', palavras_chave: '', tipo: 'MONOGRAFIA', idioma: 'PT',
       aluno: '', orientador: '', coorientador: '', presidente: '',
-      primeiro_membro: '', segundo_membro: '', semestre_letivo_defesa: '',
-      data_defesa: '', horario_defesa: '', local_defesa: '', status: '0'
+      primeiro_membro: '', segundo_membro: '', semestre_letivo_defesa: '', status: '0'
     };
   }
 
   /** @type {FormularioTCC} */
   let form = createEmptyForm();
+
+  /** @param {string} path @param {RequestInit} [options] */
+  async function requestApi(path, options) {
+    try {
+      return await fetch(`${API}/${path}`, options);
+    } catch {
+      throw new Error('Não foi possível conectar à API. Tente novamente.');
+    }
+  }
 
   /** @param {string} endpoint @returns {Promise<any[]>} */
   async function getData(endpoint) {
@@ -202,7 +182,7 @@
   $: totalReprovados = tccs.filter((tcc) => String(tcc.status) === '3').length;
   $: if (currentPage > totalPages) currentPage = totalPages;
 
-  $: missingReferences = (administrador && alunos.length === 0) || professores.length === 0;
+  $: missingReferences = alunos.length === 0 || professores.length === 0;
 
   function resetPage() {
     currentPage = 1;
@@ -238,8 +218,6 @@
       aluno: tcc.aluno ?? '', orientador: tcc.orientador ?? '', coorientador: tcc.coorientador ?? '',
       presidente: tcc.presidente ?? '', primeiro_membro: tcc.primeiro_membro ?? '',
       segundo_membro: tcc.segundo_membro ?? '', semestre_letivo_defesa: tcc.semestre_letivo_defesa || '',
-      data_defesa: tcc.data_defesa || '', horario_defesa: tcc.horario_defesa?.slice(0, 5) || '',
-      local_defesa: tcc.local_defesa || '',
       status: String(tcc.status ?? '0')
     };
     resetFormFeedback();
@@ -260,35 +238,28 @@
     modal = 'status';
   }
 
-  /** @param {TCC} tcc @param {keyof typeof titulosFluxo} acao */
-  function abrirFluxo(tcc, acao) {
-    selectedTcc = tcc;
-    acaoFluxo = acao;
-    justificativa = '';
-    formError = '';
-    modal = 'fluxo';
-  }
-
   function closeModal() {
     modal = null;
     selectedTcc = null;
     resetFormFeedback();
   }
 
+  /** @param {Response} response @param {string} fallback */
+  async function getApiError(response, fallback) {
+    const data = await response.json().catch(() => null);
+    if (!data || typeof data !== 'object') return fallback;
+
+    const messages = Object.values(data).flat().filter((message) => typeof message === 'string');
+    return messages.join(' ') || fallback;
+  }
+
   function buildPayload() {
-    const { status, aluno, orientador, ...dados } = form;
+    const { status, ...dados } = form;
     const fields = {
       ...dados,
       coorientador: dados.coorientador || null,
-      presidente: dados.presidente || null,
-      primeiro_membro: dados.primeiro_membro || null,
-      segundo_membro: dados.segundo_membro || null,
       semestre_letivo_defesa: dados.semestre_letivo_defesa || null,
-      data_defesa: dados.data_defesa || null,
-      horario_defesa: dados.horario_defesa || null,
-      ...(administrador ? { aluno } : {}),
-      ...(administrador || modal === 'create' ? { orientador } : {}),
-      ...(administrador && modal === 'create' ? { status } : {})
+      ...(modal === 'create' ? { status } : {})
     };
 
     if (!arquivo) return fields;
@@ -305,9 +276,9 @@
     /** @type {[keyof FormularioTCC, string][]} */
     const requiredFields = [
       ['titulo', 'Título'], ['resumo', 'Resumo'], ['palavras_chave', 'Palavras-chave'],
-      ['orientador', 'Orientador']
+      ['aluno', 'Aluno'], ['orientador', 'Orientador'], ['presidente', 'Presidente da banca'],
+      ['primeiro_membro', 'Primeiro membro'], ['segundo_membro', 'Segundo membro']
     ];
-    if (administrador) requiredFields.push(['aluno', 'Aluno']);
     for (const [field, label] of requiredFields) {
       if (!String(form[field] ?? '').trim()) {
         formError = `Preencha o campo obrigatório ${label}.`;
@@ -333,26 +304,16 @@
     await persistTcc(selectedTcc.id, { status: novoStatus }, 'Status atualizado com sucesso.');
   }
 
-  /** @param {SubmitEvent} event */
-  async function salvarFluxo(event) {
-    event.preventDefault();
-    if (!selectedTcc || saving) return;
-    await persistTcc(
-      selectedTcc.id, { acao: acaoFluxo, justificativa }, resultadoFluxo[acaoFluxo], true
-    );
-  }
-
   /** @param {number | null} id @param {FormData | object} payload @param {string} message */
-  async function persistTcc(id, payload, message, fluxo = false) {
+  async function persistTcc(id, payload, message) {
     saving = true;
     formError = '';
     successMessage = '';
     actionError = '';
     try {
       const multipart = payload instanceof FormData;
-      const endpoint = id === null ? 'tccs/' : `tccs/${id}/${fluxo ? 'fluxo/' : ''}`;
-      const response = await requestApi(endpoint, {
-        method: id === null || fluxo ? 'POST' : 'PATCH',
+      const response = await requestApi(id === null ? 'tccs/' : `tccs/${id}/`, {
+        method: id === null ? 'POST' : 'PATCH',
         headers: multipart ? undefined : { 'Content-Type': 'application/json' },
         body: multipart ? payload : JSON.stringify(payload)
       });
@@ -394,6 +355,13 @@
   function previousPage() { if (currentPage > 1) currentPage--; }
   function nextPage() { if (currentPage < totalPages) currentPage++; }
 
+  /** @param {string | null | undefined} path */
+  function getFileUrl(path) {
+    if (!path) return '';
+    const apiUrl = new URL(API, window.location.href);
+    return new URL(path, apiUrl.origin).href;
+  }
+
   onMount(() => { void loadData(); });
 </script>
 
@@ -404,22 +372,13 @@
 <div class="tcc-page">
   <header class="page-header">
     <div>
-      <h1>{alunoLogado ? 'Meus TCCs' : orientadorLogado ? 'TCCs sob minha orientação' : 'Gestão de TCCs'}</h1>
-      <p>{alunoLogado
-        ? 'Cadastre seu trabalho, preencha os dados da defesa e acompanhe a avaliação.'
-        : orientadorLogado
-          ? 'Avalie os envios dos seus alunos e reabra trabalhos para correção.'
-          : 'Gerencie os trabalhos de conclusão de curso cadastrados.'}</p>
+      <h1>Gestão de TCCs</h1>
+      <p>Gerencie os trabalhos de conclusão de curso cadastrados.</p>
     </div>
 
-    <div class="row-actions">
-      <button class="secondary-button" onclick={loadData} disabled={loading}>Atualizar</button>
-      {#if !orientadorLogado}
-        <button class="primary-button" onclick={openCreateModal} disabled={loading || Boolean(loadError)}>
-          + Novo TCC
-        </button>
-      {/if}
-    </div>
+    <button class="primary-button" onclick={openCreateModal} disabled={loading || Boolean(loadError)}>
+      + Novo TCC
+    </button>
   </header>
 
   {#if loadError}
@@ -564,26 +523,15 @@
                     <button class="action-button" onclick={() => openDetails(tcc)} disabled={deletingId === tcc.id}>
                       Ver
                     </button>
-                    {#if administrador || (alunoLogado && tcc.status === '0')}
-                      <button class="action-button" onclick={() => openEditModal(tcc)} disabled={deletingId === tcc.id}>
-                        Editar
-                      </button>
-                    {/if}
-                    {#if alunoLogado && tcc.status === '0'}
-                      <button class="action-button" onclick={() => abrirFluxo(tcc, 'enviar')}>Enviar para avaliação</button>
-                    {:else if orientadorLogado && tcc.status !== '0'}
-                      {#if tcc.status === '1'}
-                        <button class="action-button" onclick={() => abrirFluxo(tcc, 'aprovar')}>Avaliar envio</button>
-                      {/if}
-                      <button class="action-button" onclick={() => abrirFluxo(tcc, 'reabrir')}>Reabrir para correção</button>
-                    {:else if administrador}
-                      <button class="action-button" onclick={() => openStatusModal(tcc)} disabled={deletingId === tcc.id}>
-                        Alterar status
-                      </button>
-                      <button class="action-button delete-action" onclick={() => deleteTcc(tcc)} disabled={deletingId !== null}>
-                        Excluir
-                      </button>
-                    {/if}
+                    <button class="action-button" onclick={() => openEditModal(tcc)} disabled={deletingId === tcc.id}>
+                      Editar
+                    </button>
+                    <button class="action-button" onclick={() => openStatusModal(tcc)} disabled={deletingId === tcc.id}>
+                      Alterar status
+                    </button>
+                    <button class="action-button delete-action" onclick={() => deleteTcc(tcc)} disabled={deletingId !== null}>
+                      Excluir
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -610,145 +558,90 @@
 
 <Modal
   open={modal !== null}
-  title={modal === 'fluxo' ? titulosFluxo[acaoFluxo] : modal === 'details' ? 'Detalhes do TCC' : modal === 'edit' ? 'Editar TCC' : modal === 'status' ? 'Alterar status' : 'Novo TCC'}
-  size={modal === 'status' || modal === 'fluxo' ? 'small' : 'large'}
+  title={modal === 'details' ? 'Detalhes do TCC' : modal === 'edit' ? 'Editar TCC' : modal === 'status' ? 'Alterar status' : 'Novo TCC'}
+  size={modal === 'status' ? 'small' : 'large'}
   closeDisabled={saving}
   on:close={closeModal}
 >
   {#if modal === 'details' && selectedTcc}
-    <div class="details-grid">
-      <div class="detail-item full">
-        <span>Título</span>
-        <strong>{selectedTcc.titulo}</strong>
-      </div>
+        <div class="details-grid">
+          <div class="detail-item full">
+            <span>Título</span>
+            <strong>{selectedTcc.titulo}</strong>
+          </div>
 
-      <div class="detail-item full">
-        <span>Resumo</span>
-        <p>{selectedTcc.resumo || 'Não informado'}</p>
-      </div>
+          <div class="detail-item full">
+            <span>Resumo</span>
+            <p>{selectedTcc.resumo || 'Não informado'}</p>
+          </div>
 
-      <div class="detail-item full">
-        <span>Palavras-chave</span>
-        <strong>{selectedTcc.palavras_chave || 'Não informado'}</strong>
-      </div>
+          <div class="detail-item full">
+            <span>Palavras-chave</span>
+            <strong>{selectedTcc.palavras_chave || 'Não informado'}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Aluno</span>
-        <strong>{getName(alunos, selectedTcc.aluno)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Aluno</span>
+            <strong>{getName(alunos, selectedTcc.aluno)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Orientador</span>
-        <strong>{getName(professores, selectedTcc.orientador)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Orientador</span>
+            <strong>{getName(professores, selectedTcc.orientador)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Coorientador</span>
-        <strong>{getName(professores, selectedTcc.coorientador)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Coorientador</span>
+            <strong>{getName(professores, selectedTcc.coorientador)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Tipo</span>
-        <strong>{getTipoLabel(selectedTcc)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Tipo</span>
+            <strong>{getTipoLabel(selectedTcc)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Idioma</span>
-        <strong>{getIdiomaLabel(selectedTcc)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Idioma</span>
+            <strong>{getIdiomaLabel(selectedTcc)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Presidente da banca</span>
-        <strong>{getName(professores, selectedTcc.presidente)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Presidente da banca</span>
+            <strong>{getName(professores, selectedTcc.presidente)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Primeiro membro</span>
-        <strong>{getName(professores, selectedTcc.primeiro_membro)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Primeiro membro</span>
+            <strong>{getName(professores, selectedTcc.primeiro_membro)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Segundo membro</span>
-        <strong>{getName(professores, selectedTcc.segundo_membro)}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Segundo membro</span>
+            <strong>{getName(professores, selectedTcc.segundo_membro)}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Semestre de defesa</span>
-        <strong>{selectedTcc.semestre_letivo_defesa || 'Não informado'}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Semestre de defesa</span>
+            <strong>{selectedTcc.semestre_letivo_defesa || 'Não informado'}</strong>
+          </div>
 
-      <div class="detail-item">
-        <span>Data da defesa</span>
-        <strong>{selectedTcc.data_defesa?.split('-').reverse().join('/') || 'Não informada'}</strong>
-      </div>
+          <div class="detail-item">
+            <span>Status</span>
+            <StatusBadge status={selectedTcc.status} />
+          </div>
 
-      <div class="detail-item">
-        <span>Horário da defesa</span>
-        <strong>{selectedTcc.horario_defesa?.slice(0, 5) || 'Não informado'}</strong>
-      </div>
-
-      <div class="detail-item">
-        <span>Local da defesa</span>
-        <strong>{selectedTcc.local_defesa || 'Não informado'}</strong>
-      </div>
-
-      <div class="detail-item">
-        <span>Status</span>
-        <StatusBadge status={selectedTcc.status} />
-      </div>
-
-      {#if selectedTcc.justificativa}
-        <div class="detail-item full">
-          <span>Orientações para correção</span>
-          <p>{selectedTcc.justificativa}</p>
+          <div class="detail-item full">
+            <span>Arquivo</span>
+            {#if selectedTcc.arquivo}
+              <a href={getFileUrl(selectedTcc.arquivo)} target="_blank" rel="noreferrer">
+                Abrir arquivo do TCC
+              </a>
+            {:else}
+              <p>Sem arquivo anexado.</p>
+            {/if}
+          </div>
         </div>
-      {/if}
 
-      <div class="detail-item full">
-        <span>Arquivo</span>
-        {#if selectedTcc.arquivo}
-          <a href={selectedTcc.arquivo}>
-            Baixar PDF do TCC
-          </a>
-        {:else}
-          <p>Sem arquivo anexado.</p>
-        {/if}
-      </div>
-    </div>
-
-  {:else if modal === 'fluxo' && selectedTcc}
-    <form id="fluxo-form" class="status-form" onsubmit={salvarFluxo}>
-      <p class="status-title">{selectedTcc.titulo}</p>
-      {#if acaoFluxo === 'enviar'}
-        <p>Confira os dados da banca e da defesa antes de enviar. Após o envio, seu orientador poderá liberar a edição novamente.</p>
-      {:else if acaoFluxo === 'reabrir'}
-        <p>O trabalho voltará para Em elaboração e o aluno poderá corrigir os dados já cadastrados.</p>
-      {:else}
-        <div class="form-group">
-          <label for="decisao">Resultado da avaliação</label>
-          <select id="decisao" bind:value={acaoFluxo} disabled={saving}>
-            <option value="aprovar">Aprovar</option>
-            <option value="reprovar">Reprovar</option>
-          </select>
-        </div>
-      {/if}
-      {#if acaoFluxo === 'reabrir' || acaoFluxo === 'reprovar'}
-        <div class="form-group">
-          <label for="justificativa">{acaoFluxo === 'reprovar' ? 'Justificativa da reprovação' : 'Orientações para correção (opcional)'}</label>
-          <textarea
-            id="justificativa"
-            rows="3"
-            maxlength="2000"
-            bind:value={justificativa}
-            required={acaoFluxo === 'reprovar'}
-            disabled={saving}
-          ></textarea>
-        </div>
-      {/if}
-      {#if formError}
-        <p class="form-error" role="alert">{formError}</p>
-      {/if}
-    </form>
   {:else if modal === 'status' && selectedTcc}
     <form id="status-form" class="status-form" onsubmit={saveStatus}>
       <p class="status-title">{selectedTcc.titulo}</p>
@@ -775,33 +668,24 @@
     <form id="tcc-form" onsubmit={saveTcc}>
       <fieldset class="tcc-form" disabled={saving}>
         {#if missingReferences}
-          <p class="form-error full" role="alert">
-            {administrador ? 'O cadastro exige pelo menos um aluno e um professor cadastrados.' : 'O cadastro exige pelo menos um professor cadastrado.'}
-          </p>
+          <p class="form-error full" role="alert">O cadastro exige pelo menos um aluno e um professor cadastrados.</p>
         {/if}
-        {#if selectedTcc?.justificativa}
-          <div class="detail-item full">
-            <span>Orientações para correção</span>
-            <p>{selectedTcc.justificativa}</p>
+
+          <div class="form-group full">
+            <label for="titulo">Título do TCC *</label>
+            <input id="titulo" bind:value={form.titulo} required maxlength="255" />
           </div>
-        {/if}
 
-        <div class="form-group full">
-          <label for="titulo">Título do TCC *</label>
-          <input id="titulo" bind:value={form.titulo} required maxlength="255" />
-        </div>
+          <div class="form-group full">
+            <label for="resumo">Resumo *</label>
+            <textarea id="resumo" bind:value={form.resumo} required rows="4"></textarea>
+          </div>
 
-        <div class="form-group full">
-          <label for="resumo">Resumo *</label>
-          <textarea id="resumo" bind:value={form.resumo} required rows="4"></textarea>
-        </div>
+          <div class="form-group full">
+            <label for="palavras_chave">Palavras-chave *</label>
+            <input id="palavras_chave" bind:value={form.palavras_chave} required maxlength="255" />
+          </div>
 
-        <div class="form-group full">
-          <label for="palavras_chave">Palavras-chave *</label>
-          <input id="palavras_chave" bind:value={form.palavras_chave} required maxlength="255" />
-        </div>
-
-        {#if administrador}
           <div class="form-group">
             <label for="aluno">Aluno *</label>
             <select id="aluno" bind:value={form.aluno} required>
@@ -811,124 +695,108 @@
               {/each}
             </select>
           </div>
-        {/if}
 
-        <div class="form-group">
-          <label for="orientador">Orientador *</label>
-          <select id="orientador" bind:value={form.orientador} required disabled={alunoLogado && modal === 'edit'}>
-            <option value="">Selecione o orientador</option>
-            {#each professores as professor}
-              <option value={professor.id}>{professor.nome}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="coorientador">Coorientador</label>
-          <select id="coorientador" bind:value={form.coorientador}>
-            <option value="">Nenhum</option>
-            {#each professores as professor}
-              <option value={professor.id}>{professor.nome}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="tipo">Tipo de trabalho *</label>
-          <select id="tipo" bind:value={form.tipo} required>
-            {#each TIPO_OPTIONS as option}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="idioma">Idioma *</label>
-          <select id="idioma" bind:value={form.idioma} required>
-            {#each IDIOMA_OPTIONS as option}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label for="semestre">Semestre de defesa</label>
-          <select id="semestre" bind:value={form.semestre_letivo_defesa}>
-            <option value="">Selecione</option>
-            {#each SEMESTRES as semestre}
-              <option value={semestre}>{semestre}</option>
-            {/each}
-          </select>
-        </div>
-
-        {#if administrador && modal === 'create'}
           <div class="form-group">
-            <label for="status">Status</label>
-            <select id="status" bind:value={form.status}>
-              {#each STATUS_OPTIONS as option}
+            <label for="orientador">Orientador *</label>
+            <select id="orientador" bind:value={form.orientador} required>
+              <option value="">Selecione o orientador</option>
+              {#each professores as professor}
+                <option value={professor.id}>{professor.nome}</option>
+              {/each}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="coorientador">Coorientador</label>
+            <select id="coorientador" bind:value={form.coorientador}>
+              <option value="">Nenhum</option>
+              {#each professores as professor}
+                <option value={professor.id}>{professor.nome}</option>
+              {/each}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="tipo">Tipo de trabalho *</label>
+            <select id="tipo" bind:value={form.tipo} required>
+              {#each TIPO_OPTIONS as option}
                 <option value={option.value}>{option.label}</option>
               {/each}
             </select>
           </div>
-        {/if}
 
-        <div class="form-group">
-          <label for="presidente">Presidente da banca</label>
-          <select id="presidente" bind:value={form.presidente}>
-            <option value="">Selecione</option>
-            {#each professores as professor}
-              <option value={professor.id}>{professor.nome}</option>
-            {/each}
-          </select>
-        </div>
+          <div class="form-group">
+            <label for="idioma">Idioma *</label>
+            <select id="idioma" bind:value={form.idioma} required>
+              {#each IDIOMA_OPTIONS as option}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+          </div>
 
-        <div class="form-group">
-          <label for="primeiro_membro">Primeiro membro da banca</label>
-          <select id="primeiro_membro" bind:value={form.primeiro_membro}>
-            <option value="">Selecione</option>
-            {#each professores as professor}
-              <option value={professor.id}>{professor.nome}</option>
-            {/each}
-          </select>
-        </div>
+          <div class="form-group">
+            <label for="semestre">Semestre de defesa</label>
+            <select id="semestre" bind:value={form.semestre_letivo_defesa}>
+              <option value="">Selecione</option>
+              {#each SEMESTRES as semestre}
+                <option value={semestre}>{semestre}</option>
+              {/each}
+            </select>
+          </div>
 
-        <div class="form-group">
-          <label for="segundo_membro">Segundo membro da banca</label>
-          <select id="segundo_membro" bind:value={form.segundo_membro}>
-            <option value="">Selecione</option>
-            {#each professores as professor}
-              <option value={professor.id}>{professor.nome}</option>
-            {/each}
-          </select>
-        </div>
+          {#if modal === 'create'}
+            <div class="form-group">
+              <label for="status">Status</label>
+              <select id="status" bind:value={form.status}>
+                {#each STATUS_OPTIONS as option}
+                  <option value={option.value}>{option.label}</option>
+                {/each}
+              </select>
+            </div>
+          {/if}
 
-        <div class="form-group">
-          <label for="data-defesa">Data da defesa</label>
-          <input id="data-defesa" type="date" bind:value={form.data_defesa} />
-        </div>
+          <div class="form-group">
+            <label for="presidente">Presidente da banca *</label>
+            <select id="presidente" bind:value={form.presidente} required>
+              <option value="">Selecione</option>
+              {#each professores as professor}
+                <option value={professor.id}>{professor.nome}</option>
+              {/each}
+            </select>
+          </div>
 
-        <div class="form-group">
-          <label for="horario-defesa">Horário da defesa</label>
-          <input id="horario-defesa" type="time" bind:value={form.horario_defesa} />
-        </div>
+          <div class="form-group">
+            <label for="primeiro_membro">Primeiro membro *</label>
+            <select id="primeiro_membro" bind:value={form.primeiro_membro} required>
+              <option value="">Selecione</option>
+              {#each professores as professor}
+                <option value={professor.id}>{professor.nome}</option>
+              {/each}
+            </select>
+          </div>
 
-        <div class="form-group full">
-          <label for="local-defesa">Local da defesa</label>
-          <input id="local-defesa" bind:value={form.local_defesa} maxlength="255" />
-        </div>
+          <div class="form-group">
+            <label for="segundo_membro">Segundo membro *</label>
+            <select id="segundo_membro" bind:value={form.segundo_membro} required>
+              <option value="">Selecione</option>
+              {#each professores as professor}
+                <option value={professor.id}>{professor.nome}</option>
+              {/each}
+            </select>
+          </div>
 
-        <div class="form-group full">
-          <PdfUpload
-            bind:file={arquivo}
-            bind:error={fileError}
-            existingUrl={selectedTcc?.arquivo || ''}
-            disabled={saving}
-          />
-        </div>
+          <div class="form-group full">
+            <PdfUpload
+              bind:file={arquivo}
+              bind:error={fileError}
+              existingUrl={getFileUrl(selectedTcc?.arquivo)}
+              disabled={saving}
+            />
+          </div>
 
-        {#if formError}
-          <p class="form-error full" role="alert">{formError}</p>
-        {/if}
+          {#if formError}
+            <p class="form-error full" role="alert">{formError}</p>
+          {/if}
       </fieldset>
     </form>
   {/if}
@@ -939,23 +807,12 @@
     </button>
 
     {#if modal === 'details' && selectedTcc}
-      {#if administrador || (alunoLogado && selectedTcc.status === '0')}
-        <button class="primary-button" onclick={() => selectedTcc && openEditModal(selectedTcc)}>Editar TCC</button>
-      {:else if orientadorLogado && selectedTcc.status !== '0'}
-        {#if selectedTcc.status === '1'}
-          <button class="secondary-button" onclick={() => selectedTcc && abrirFluxo(selectedTcc, 'aprovar')}>Avaliar envio</button>
-        {/if}
-        <button class="primary-button" onclick={() => selectedTcc && abrirFluxo(selectedTcc, 'reabrir')}>Reabrir para correção</button>
-      {/if}
-    {:else if modal === 'fluxo'}
-      <button type="submit" form="fluxo-form" class="primary-button" disabled={saving}>
-        {saving ? 'Salvando…' : acaoFluxo === 'enviar' ? 'Confirmar envio' : acaoFluxo === 'reabrir' ? 'Reabrir TCC' : 'Salvar avaliação'}
-      </button>
+      <button class="primary-button" onclick={() => selectedTcc && openEditModal(selectedTcc)}>Editar TCC</button>
     {:else if modal === 'status' && selectedTcc}
       <button type="submit" form="status-form" class="primary-button" disabled={saving || novoStatus === String(selectedTcc.status)}>
         {saving ? 'Salvando...' : 'Salvar status'}
       </button>
-    {:else if modal === 'create' || modal === 'edit'}
+    {:else}
       <button type="submit" form="tcc-form" class="primary-button" disabled={saving || missingReferences || Boolean(fileError)}>
         {saving ? 'Salvando...' : modal === 'edit' ? 'Salvar alterações' : 'Cadastrar TCC'}
       </button>
