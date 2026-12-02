@@ -2,7 +2,7 @@
   import Dashboard from './pages/Dashboard.svelte';
   import TCCs from './pages/TCCs.svelte';
   import Alunos from './pages/Alunos.svelte';
-
+  import Professores from './pages/Professores.svelte';
 
   let paginaAtual = 'Dashboard';
 
@@ -107,6 +107,18 @@
 
       {:else if paginaAtual === 'Alunos'}
         <Alunos />
+
+      {:else if paginaAtual === 'Professores'}
+        <Professores />
+
+      <!-- {:else if paginaAtual === 'Cursos'}
+        <Cursos />
+
+      {:else if paginaAtual === 'Departamentos'}
+        <Departamentos />
+
+      {:else if paginaAtual === 'Unidades acadêmicas'}
+        <UnidadesAcademicas /> -->
 
       {:else}
         <div class="page-heading">
