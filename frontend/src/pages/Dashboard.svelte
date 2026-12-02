@@ -544,7 +544,7 @@
             </div>
 
             <div class="summary-icon">
-                ▦
+                <span class="material-symbols-rounded" aria-hidden="true">grid_view</span>
             </div>
 
         </section>
