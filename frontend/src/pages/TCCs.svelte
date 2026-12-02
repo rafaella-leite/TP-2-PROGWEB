@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import Modal from '../components/Modal.svelte';
   import PdfUpload from '../components/PdfUpload.svelte';
+  import DocumentLinks from '../components/DocumentLinks.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
 
   /** @typedef {{ id: number; nome: string; matricula?: string }} Registro */
@@ -362,6 +363,11 @@
     return new URL(path, apiUrl.origin).href;
   }
 
+  /** @param {{ id: number, arquivo?: string | null } | null | undefined} tcc */
+  function getDownloadUrl(tcc) {
+    return tcc?.id && tcc.arquivo ? `${API}/tccs/${tcc.id}/download/` : '';
+  }
+
   onMount(() => { void loadData(); });
 </script>
 
@@ -633,9 +639,11 @@
           <div class="detail-item full">
             <span>Arquivo</span>
             {#if selectedTcc.arquivo}
-              <a href={getFileUrl(selectedTcc.arquivo)} target="_blank" rel="noreferrer">
-                Abrir arquivo do TCC
-              </a>
+              <DocumentLinks
+                viewUrl={getFileUrl(selectedTcc.arquivo)}
+                downloadUrl={getDownloadUrl(selectedTcc)}
+                label="arquivo do TCC"
+              />
             {:else}
               <p>Sem arquivo anexado.</p>
             {/if}
@@ -790,6 +798,7 @@
               bind:file={arquivo}
               bind:error={fileError}
               existingUrl={getFileUrl(selectedTcc?.arquivo)}
+              existingDownloadUrl={getDownloadUrl(selectedTcc)}
               disabled={saving}
             />
           </div>
@@ -1216,12 +1225,6 @@
     font-size: 13px;
     line-height: 1.6;
     overflow-wrap: anywhere;
-  }
-
-  .detail-item a {
-    color: var(--color-primary);
-    font-size: 13px;
-    text-decoration: underline;
   }
 
   @media (max-width: 1100px) {

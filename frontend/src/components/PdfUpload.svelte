@@ -1,13 +1,28 @@
 <script>
+  import DocumentLinks from './DocumentLinks.svelte';
+
   /** @type {File | null} */
   export let file = null;
   export let error = '';
-  export let existingUrl = '';
   export let disabled = false;
   export let id = 'arquivo';
+  export let name = 'arquivo';
+  export let label = 'Arquivo PDF do TCC';
+  export let hint = 'Anexo opcional. Formato aceito: PDF.';
+  export let maxSizeMb = 20;
+  /** URL para visualizar o arquivo já enviado. */
+  export let existingUrl = '';
+  /** URL para baixar o arquivo já enviado. */
+  export let existingDownloadUrl = '';
 
   /** @type {HTMLInputElement} */
   let input;
+
+  /** @param {number} bytes */
+  function formatSize(bytes) {
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
 
   function clearFile() {
     input.value = '';
@@ -28,15 +43,21 @@
       return;
     }
 
+    if (maxSizeMb && selected.size > maxSizeMb * 1024 * 1024) {
+      input.value = '';
+      error = `O arquivo deve ter no máximo ${maxSizeMb} MB.`;
+      return;
+    }
+
     file = selected;
   }
 </script>
 
 <div class="pdf-upload">
-  <label for={id}>Arquivo PDF do TCC</label>
+  <label for={id}>{label}</label>
   <input
     {id}
-    name="arquivo"
+    {name}
     type="file"
     accept=".pdf,application/pdf"
     bind:this={input}
@@ -47,13 +68,19 @@
   />
 
   <small id={`${id}-hint`}>
-    {#if existingUrl}
-      <a href={existingUrl} target="_blank" rel="noreferrer">Abrir arquivo atual</a>.
-      Selecione um PDF para substituí-lo.
+    {#if file}
+      Selecionado: <strong>{file.name}</strong> ({formatSize(file.size)}).
+    {:else if existingUrl || existingDownloadUrl}
+      Já existe um arquivo enviado. Selecione um PDF para substituí-lo.
     {:else}
-      Anexo opcional. Formato aceito: PDF.
+      {hint}
     {/if}
+    {#if maxSizeMb}Tamanho máximo: {maxSizeMb} MB.{/if}
   </small>
+
+  {#if !file && (existingUrl || existingDownloadUrl)}
+    <DocumentLinks viewUrl={existingUrl} downloadUrl={existingDownloadUrl} label="arquivo atual" />
+  {/if}
 
   {#if error}
     <p id={`${id}-error`} class="error" role="alert">{error}</p>
@@ -95,19 +122,18 @@
     font-size: 12px;
   }
 
-  a, button {
-    color: var(--color-primary);
-    text-decoration: underline;
-  }
-
   button {
     justify-self: start;
     background: transparent;
     border: none;
+    color: var(--color-primary);
+    text-decoration: underline;
     font-size: 12px;
+    cursor: pointer;
   }
 
   .error {
+    margin: 0;
     color: #9a4141;
     font-size: 12px;
   }
