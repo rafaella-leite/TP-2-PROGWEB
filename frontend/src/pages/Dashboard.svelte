@@ -246,21 +246,21 @@
                 title="Total de TCCs"
                 value={String(total)}
                 description="Trabalhos cadastrados"
-                icon="▤"
+                icon="description"
             />
 
             <StatCard
                 title="Aprovados"
                 value={String(aprovados)}
                 description="Trabalhos aprovados"
-                icon="✓"
+                icon="check_circle"
             />
 
             <StatCard
                 title="Em elaboração"
                 value={String(elaboracao)}
                 description="Em desenvolvimento"
-                icon="◷"
+                icon="edit_note"
                 color="gold"
             />
 
@@ -268,7 +268,7 @@
                 title="Enviados"
                 value={String(enviados)}
                 description="Aguardando avaliação"
-                icon="↗"
+                icon="send"
                 color="blue"
             />
 
@@ -276,7 +276,7 @@
                 title="Reprovados"
                 value={String(reprovados)}
                 description="Trabalhos reprovados"
-                icon="×"
+                icon="cancel"
                 color="red"
             />
 
@@ -284,7 +284,7 @@
                 title="Taxa de aprovação"
                 value={`${taxaAprovacao}%`}
                 description="Aprovados sobre o total"
-                icon="%"
+                icon="percent"
             />
 
         </section>

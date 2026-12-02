@@ -13,18 +13,18 @@
     {
       grupo: "GERENCIAMENTO",
       itens: [
-        { nome: "Dashboard", icone: "▦" },
-        { nome: "TCCs", icone: "▤" },
-        { nome: "Alunos", icone: "♙" },
-        { nome: "Professores", icone: "♧" },
+        { nome: "Dashboard", icone: "dashboard" },
+        { nome: "TCCs", icone: "description" },
+        { nome: "Alunos", icone: "school" },
+        { nome: "Professores", icone: "co_present" },
       ],
     },
     {
       grupo: "INSTITUCIONAL",
       itens: [
-        { nome: "Cursos", icone: "▣" },
-        { nome: "Departamentos", icone: "▥" },
-        { nome: "Unidades acadêmicas", icone: "⌂" },
+        { nome: "Cursos", icone: "menu_book" },
+        { nome: "Departamentos", icone: "apartment" },
+        { nome: "Unidades acadêmicas", icone: "account_balance" },
       ],
     },
   ];
@@ -58,7 +58,7 @@
                 aria-label={item.nome}
                 onclick={() => (paginaAtual = item.nome)}
               >
-                <span class="menu-icon" aria-hidden="true">{item.icone}</span>
+                <span class="material-symbols-rounded" aria-hidden="true">{item.icone}</span>
                 <span>{item.nome}</span>
               </button>
             {/each}
