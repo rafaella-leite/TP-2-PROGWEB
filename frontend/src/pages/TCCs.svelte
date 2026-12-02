@@ -1233,25 +1233,90 @@
     }
   }
 
+  
   @media (max-width: 700px) {
     .page-header {
       align-items: flex-start;
       flex-direction: column;
+      gap: 16px;
     }
 
+    .page-header h1 {
+      font-size: 23px;
+    }
+
+    .page-header p {
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .page-header .primary-button {
+      width: 100%;
+    }
+
+    /* Cards de indicadores */
     .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .summary-card {
+      padding: 18px;
+    }
+
+    .summary-card strong {
+      font-size: 25px;
+    }
+
+    /* Área de filtros */
+    .list-section {
+      padding: 14px;
     }
 
     .filters {
       align-items: stretch;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .filters input,
     .filters select {
-      flex: 1 1 100%;
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+      box-sizing: border-box;
     }
 
+    .clear-button {
+      align-self: flex-start;
+    }
+
+    /* Tabela com rolagem horizontal */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      min-width: 850px;
+    }
+
+    .table-footer {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pagination {
+      width: 100%;
+    }
+
+    .pagination button {
+      flex: 1;
+    }
+
+    /* Formulários e detalhes */
     .tcc-form,
     .details-grid {
       grid-template-columns: 1fr;
@@ -1263,9 +1328,27 @@
       grid-column: auto;
     }
 
-    .table-footer {
-      align-items: flex-start;
+    .feedback {
       flex-direction: column;
     }
   }
+
+  @media (max-width: 400px) {
+    .page-header h1 {
+      font-size: 21px;
+    }
+
+    .summary-card {
+      padding: 16px;
+    }
+
+    .list-section {
+      padding: 11px;
+    }
+
+    .table-heading h2 {
+      font-size: 15px;
+    }
+  }
+
 </style>

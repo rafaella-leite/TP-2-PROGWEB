@@ -1,3 +1,4 @@
+
 <script>
   import Dashboard from "./pages/Dashboard.svelte";
   import TCCs from "./pages/TCCs.svelte";
@@ -32,12 +33,10 @@
 
 <svelte:head>
   <title>Gestão de TCCs</title>
-
   <meta
     name="description"
     content="Sistema de gerenciamento de Trabalhos de Conclusão de Curso"
   />
-
   <meta name="viewport" content="width=device-width, initial-scale=1" />
 </svelte:head>
 
@@ -56,10 +55,13 @@
                 class:active={paginaAtual === item.nome}
                 class="menu-item"
                 aria-label={item.nome}
+                title={item.nome}
                 onclick={() => (paginaAtual = item.nome)}
               >
-                <span class="material-symbols-rounded" aria-hidden="true">{item.icone}</span>
-                <span>{item.nome}</span>
+                <span class="menu-icon material-symbols-rounded" aria-hidden="true">
+                  {item.icone}
+                </span>
+                <span class="menu-label">{item.nome}</span>
               </button>
             {/each}
           </div>
@@ -84,7 +86,7 @@
       </div>
 
       <div class="header-actions">
-        <span class="header-date"> Painel de gerenciamento </span>
+        <span class="header-date">Painel de gerenciamento</span>
 
         <div class="profile">
           <div class="profile-avatar">A</div>
@@ -128,28 +130,26 @@
   .app-layout {
     display: flex;
     min-height: 100vh;
+    width: 100%;
   }
+
+  /* SIDEBAR */
 
   .sidebar {
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
-
     width: 250px;
     min-width: 250px;
     height: 100vh;
-
     background: var(--color-primary);
     color: white;
-
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-
     padding: 30px 18px 20px;
     box-sizing: border-box;
-
     overflow-y: auto;
     z-index: 100;
   }
@@ -191,7 +191,8 @@
     text-align: left;
     font-size: 13px;
     margin-bottom: 5px;
-    transition: background 0.2s;
+    transition: background 0.2s, color 0.2s;
+    cursor: pointer;
   }
 
   .menu-item:hover,
@@ -202,8 +203,10 @@
 
   .menu-icon {
     width: 20px;
-    font-size: 18px;
+    min-width: 20px;
+    font-size: 20px;
     text-align: center;
+    line-height: 1;
   }
 
   .sidebar-footer {
@@ -223,6 +226,8 @@
     background: #75a99a;
   }
 
+  /* ÁREA PRINCIPAL */
+
   .main-area {
     flex: 1;
     min-width: 0;
@@ -230,6 +235,8 @@
     margin-left: 250px;
     box-sizing: border-box;
   }
+
+  /* HEADER */
 
   .header {
     height: 76px;
@@ -239,6 +246,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 38px;
+    box-sizing: border-box;
   }
 
   .breadcrumb {
@@ -247,6 +255,7 @@
     align-items: center;
     font-size: 12px;
     color: var(--color-text-secondary);
+    min-width: 0;
   }
 
   .breadcrumb strong {
@@ -285,6 +294,7 @@
     display: grid;
     place-items: center;
     font-weight: 700;
+    flex-shrink: 0;
   }
 
   .profile-info {
@@ -297,6 +307,8 @@
   .profile-info span {
     color: var(--color-text-secondary);
   }
+
+  /* CONTEÚDO */
 
   .page-content {
     width: 100%;
@@ -326,25 +338,52 @@
     font-size: 13px;
   }
 
+  /* TABLETS E CELULARES */
+
   @media (max-width: 760px) {
+    .sidebar {
+      width: 65px;
+      min-width: 65px;
+      max-width: 65px;
+      padding: 20px 7px;
+      align-items: center;
+    }
+
+    .sidebar-heading,
+    .group-title,
+    .menu-label,
+    .sidebar-footer {
+      display: none;
+    }
+
+    .menu-group {
+      width: 100%;
+      margin-bottom: 22px;
+    }
+
+    .menu-item {
+      width: 51px;
+      height: 48px;
+      padding: 0;
+      margin: 0 auto 8px;
+      justify-content: center;
+      border-radius: 11px;
+    }
+
+    .menu-icon {
+      display: block;
+      width: 24px;
+      min-width: 24px;
+      font-size: 23px;
+    }
+
     .main-area {
       width: calc(100% - 65px);
       margin-left: 65px;
     }
 
-    .sidebar-heading,
-    .group-title,
-    .menu-item span:not(.menu-icon),
-    .sidebar-footer {
-      display: none;
-    }
-
-    .menu-item {
-      justify-content: center;
-      padding: 12px 5px;
-    }
-
     .header {
+      height: 64px;
       padding: 0 16px;
     }
 
@@ -353,37 +392,52 @@
       display: none;
     }
 
+    .header-actions {
+      gap: 0;
+    }
+
     .page-content {
       width: 100%;
-      padding: 20px 12px;
+      padding: 24px 16px;
     }
   }
 
-  @media (max-width: 760px) {
-    .app-layout .sidebar {
-      width: 65px !important;
-      min-width: 65px !important;
-      max-width: 65px !important;
-      flex: 0 0 65px;
-      box-sizing: border-box;
-      padding: 20px 7px;
+  /* CELULARES PEQUENOS */
+
+  @media (max-width: 400px) {
+    .sidebar {
+      width: 58px;
+      min-width: 58px;
+      max-width: 58px;
+      padding: 18px 4px;
     }
 
-    .app-layout .main-area {
-      margin-left: 65px;
-      width: calc(100% - 65px);
+    .menu-item {
+      width: 48px;
+      height: 46px;
     }
 
-    .app-layout .sidebar-heading,
-    .app-layout .group-title,
-    .app-layout .menu-item span:not(.menu-icon),
-    .app-layout .sidebar-footer {
-      display: none;
+    .main-area {
+      width: calc(100% - 58px);
+      margin-left: 58px;
     }
 
-    .app-layout .menu-item {
-      justify-content: center;
-      padding: 12px 5px;
+    .header {
+      padding: 0 12px;
+    }
+
+    .breadcrumb {
+      gap: 7px;
+      font-size: 11px;
+    }
+
+    .profile-avatar {
+      width: 33px;
+      height: 33px;
+    }
+
+    .page-content {
+      padding: 20px 12px;
     }
   }
 </style>
