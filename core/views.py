@@ -2,6 +2,8 @@ from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Count
+from django.http import FileResponse, Http404
+from pathlib import Path
 from .models import UnidadeAcademica, Departamento, Curso, Aluno, Professor, TCC
 from .serializers import (
     UnidadeAcademicaSerializer, DepartamentoSerializer, CursoSerializer,
@@ -11,14 +13,20 @@ from .serializers import (
 class UnidadeAcademicaViewSet(viewsets.ModelViewSet):
     queryset = UnidadeAcademica.objects.all()
     serializer_class = UnidadeAcademicaSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['nome', 'sigla']
 
 class DepartamentoViewSet(viewsets.ModelViewSet):
     queryset = Departamento.objects.all()
     serializer_class = DepartamentoSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['nome', 'sigla', 'unidade_academica__nome', 'unidade_academica__sigla']
 
 class CursoViewSet(viewsets.ModelViewSet):
     queryset = Curso.objects.all()
     serializer_class = CursoSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['nome', 'sigla', 'codigo']
 
 class AlunoViewSet(viewsets.ModelViewSet):
     queryset = Aluno.objects.all()
@@ -30,13 +38,29 @@ class ProfessorViewSet(viewsets.ModelViewSet):
     queryset = Professor.objects.all()
     serializer_class = ProfessorSerializer
     filter_backends = [filters.SearchFilter]
-    search_fields = ['nome']
+    search_fields = ['nome', 'departamento__nome', 'departamento__sigla']
 
 class TCCViewSet(viewsets.ModelViewSet):
     queryset = TCC.objects.all()
     serializer_class = TCCSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ['titulo', 'resumo']
+
+    @action(detail=True, methods=['get'])
+    def download(self, request, pk=None):
+        tcc = self.get_object()
+        if not tcc.arquivo:
+            raise Http404('Este TCC não possui arquivo anexado.')
+        try:
+            arquivo = tcc.arquivo.open('rb')
+        except FileNotFoundError as erro:
+            raise Http404('Arquivo não encontrado.') from erro
+        return FileResponse(
+            arquivo,
+            as_attachment=True,
+            filename=Path(tcc.arquivo.name).name,
+            content_type='application/pdf',
+        )
 
     @action(detail=False, methods=['get'])
     def estatisticas(self, request):
