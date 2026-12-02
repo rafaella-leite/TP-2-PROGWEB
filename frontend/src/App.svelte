@@ -1,31 +1,32 @@
 <script>
-  import Dashboard from './pages/Dashboard.svelte';
-  import TCCs from './pages/TCCs.svelte';
-  import Alunos from './pages/Alunos.svelte';
-  import Professores from './pages/Professores.svelte';
-  import Cursos from './pages/Cursos.svelte';
-  import Departamentos from './pages/Departamentos.svelte';
+  import Dashboard from "./pages/Dashboard.svelte";
+  import TCCs from "./pages/TCCs.svelte";
+  import Alunos from "./pages/Alunos.svelte";
+  import Professores from "./pages/Professores.svelte";
+  import Cursos from "./pages/Cursos.svelte";
+  import Departamentos from "./pages/Departamentos.svelte";
+  import UnidadesAcademicas from "./pages/UnidadesAcademicas.svelte";
 
-  let paginaAtual = 'Dashboard';
+  let paginaAtual = "Dashboard";
 
   const menu = [
     {
-      grupo: 'GERENCIAMENTO',
+      grupo: "GERENCIAMENTO",
       itens: [
-        { nome: 'Dashboard', icone: '▦' },
-        { nome: 'TCCs', icone: '▤' },
-        { nome: 'Alunos', icone: '♙' },
-        { nome: 'Professores', icone: '♧' }
-      ]
+        { nome: "Dashboard", icone: "▦" },
+        { nome: "TCCs", icone: "▤" },
+        { nome: "Alunos", icone: "♙" },
+        { nome: "Professores", icone: "♧" },
+      ],
     },
     {
-      grupo: 'INSTITUCIONAL',
+      grupo: "INSTITUCIONAL",
       itens: [
-        { nome: 'Cursos', icone: '▣' },
-        { nome: 'Departamentos', icone: '▥' },
-        { nome: 'Unidades acadêmicas', icone: '⌂' }
-      ]
-    }
+        { nome: "Cursos", icone: "▣" },
+        { nome: "Departamentos", icone: "▥" },
+        { nome: "Unidades acadêmicas", icone: "⌂" },
+      ],
+    },
   ];
 </script>
 
@@ -37,10 +38,7 @@
     content="Sistema de gerenciamento de Trabalhos de Conclusão de Curso"
   />
 
-  <meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
 </svelte:head>
 
 <div class="app-layout">
@@ -58,7 +56,7 @@
                 class:active={paginaAtual === item.nome}
                 class="menu-item"
                 aria-label={item.nome}
-                onclick={() => paginaAtual = item.nome}
+                onclick={() => (paginaAtual = item.nome)}
               >
                 <span class="menu-icon" aria-hidden="true">{item.icone}</span>
                 <span>{item.nome}</span>
@@ -86,9 +84,7 @@
       </div>
 
       <div class="header-actions">
-        <span class="header-date">
-          Painel de gerenciamento
-        </span>
+        <span class="header-date"> Painel de gerenciamento </span>
 
         <div class="profile">
           <div class="profile-avatar">A</div>
@@ -101,29 +97,20 @@
     </header>
 
     <section class="page-content">
-      {#if paginaAtual === 'Dashboard'}
+      {#if paginaAtual === "Dashboard"}
         <Dashboard />
-
-      {:else if paginaAtual === 'TCCs'}
+      {:else if paginaAtual === "TCCs"}
         <TCCs />
-
-      {:else if paginaAtual === 'Alunos'}
+      {:else if paginaAtual === "Alunos"}
         <Alunos />
-
-      {:else if paginaAtual === 'Professores'}
+      {:else if paginaAtual === "Professores"}
         <Professores />
-
-      {:else if paginaAtual === 'Cursos'}
+      {:else if paginaAtual === "Cursos"}
         <Cursos />
-
-      {:else if paginaAtual === 'Departamentos'}
-      <Departamentos />
-        
-        <!--
-      {:else if paginaAtual === 'Unidades acadêmicas'}
+      {:else if paginaAtual === "Departamentos"}
+        <Departamentos />
+      {:else if paginaAtual === "Unidades acadêmicas"}
         <UnidadesAcademicas />
-        -->
-
       {:else}
         <div class="page-heading">
           <div>
@@ -134,7 +121,6 @@
         </div>
       {/if}
     </section>
-
   </main>
 </div>
 
@@ -169,13 +155,13 @@
   }
 
   .sidebar-heading {
-    font-family: 'Manrope', sans-serif;
+    font-family: "Manrope", sans-serif;
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 1.2px;
     padding: 0 12px;
     margin-bottom: 42px;
-    color: #D2E8DF;
+    color: #d2e8df;
   }
 
   .menu-group {
@@ -187,7 +173,7 @@
     font-size: 10px;
     letter-spacing: 1px;
     font-weight: 600;
-    color: #A9C5BA;
+    color: #a9c5ba;
     padding: 0 12px;
     margin-bottom: 12px;
   }
@@ -200,7 +186,7 @@
     padding: 12px;
     border: 0;
     border-radius: 9px;
-    color: #D5E4DD;
+    color: #d5e4dd;
     background: transparent;
     text-align: left;
     font-size: 13px;
@@ -225,7 +211,7 @@
     align-items: center;
     gap: 9px;
     padding: 12px;
-    color: #D2E8DF;
+    color: #d2e8df;
     font-size: 11px;
     border-top: 1px solid #397568;
   }
@@ -234,15 +220,15 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #75A99A;
+    background: #75a99a;
   }
 
   .main-area {
-      flex: 1;
-      min-width: 0;
-      width: calc(100% - 250px);
-      margin-left: 250px;
-      box-sizing: border-box;
+    flex: 1;
+    min-width: 0;
+    width: calc(100% - 250px);
+    margin-left: 250px;
+    box-sizing: border-box;
   }
 
   .header {
@@ -268,7 +254,7 @@
   }
 
   .breadcrumb-separator {
-    color: #C4CEC8;
+    color: #c4cec8;
   }
 
   .header-actions,
@@ -342,8 +328,8 @@
 
   @media (max-width: 760px) {
     .main-area {
-        width: calc(100% - 65px);
-        margin-left: 65px;
+      width: calc(100% - 65px);
+      margin-left: 65px;
     }
 
     .sidebar-heading,
@@ -368,8 +354,8 @@
     }
 
     .page-content {
-        width: 100%;
-        padding: 20px 12px;
+      width: 100%;
+      padding: 20px 12px;
     }
   }
 
