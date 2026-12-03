@@ -1,0 +1,20 @@
+.feedback-message {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+.feedback-message--error {
+  background: rgba(201, 107, 107, .1);
+  color: var(--color-danger);
+}
+
+.feedback-message--success {
+  background: var(--color-mint);
+  color: var(--color-primary);
+}
