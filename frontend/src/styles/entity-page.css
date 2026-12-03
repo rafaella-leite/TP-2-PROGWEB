@@ -15,6 +15,32 @@
   font-size: 12px;
 }
 
+.entity-page__button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.entity-page__button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+}
+
+.entity-page__button--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.entity-page__button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
 .entity-page__link-button {
   border: none;
   background: transparent;
@@ -25,25 +51,6 @@
 .entity-page__muted {
   color: var(--color-text-secondary);
   font-size: 12px;
-}
-
-.entity-page__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-}
-
-.entity-page__eyebrow {
-  color: var(--color-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-}
-
-.entity-page__title {
-  margin: 5px 0;
-  font-size: 27px;
 }
 
 .entity-page__refresh {
@@ -58,19 +65,6 @@
 .entity-page__refresh:disabled {
   opacity: .5;
   cursor: wait;
-}
-
-.entity-page__error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 13px 16px;
-  border-radius: var(--radius-md);
-  background: rgba(201, 107, 107, .1);
-  color: var(--color-danger);
-  font-size: 13px;
 }
 
 .entity-page__stats {
@@ -100,29 +94,6 @@
   margin-top: 5px;
 }
 
-.entity-page__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 22px;
-}
-
-.entity-page__search {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.entity-page__select {
-  min-width: 180px;
-  color: var(--color-text);
-}
-
-.entity-page__select:focus {
-  outline: none;
-  border-color: var(--color-secondary);
-}
-
 .entity-page__footer {
   display: flex;
   align-items: center;
@@ -136,7 +107,6 @@
     gap: 18px;
   }
 
-  .entity-page__header,
   .entity-page__footer {
     align-items: stretch;
     flex-direction: column;
@@ -144,12 +114,5 @@
 
   .entity-page__card {
     padding: 15px;
-  }
-
-  .entity-page__refresh,
-  .entity-page__search,
-  .entity-page__select {
-    flex: 1 1 100%;
-    width: 100%;
   }
 }
