@@ -1,0 +1,31 @@
+.row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.row-actions__button {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.row-actions__button:hover:not(:disabled) {
+  background: var(--color-mint);
+}
+
+.row-actions__button--danger {
+  color: var(--color-danger);
+}
+
+.row-actions__button--danger:hover:not(:disabled) {
+  background: rgba(201, 107, 107, .1);
+}
+
+.row-actions__button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
