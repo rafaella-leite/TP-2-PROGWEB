@@ -26,6 +26,7 @@
    * tipo_display?: string;
    * idioma_display?: string;
    * arquivo?: string | null;
+   * arquivo_bloqueado?: boolean;
    * }} TCC */
   /** @typedef {{
    * titulo: string; resumo: string; palavras_chave: string; tipo: string;
@@ -807,13 +808,20 @@
           </div>
 
           <div class="form-group full">
-            <PdfUpload
-              bind:file={arquivo}
-              bind:error={fileError}
-              existingUrl={getFileUrl(selectedTcc?.arquivo)}
-              existingDownloadUrl={getDownloadUrl(selectedTcc)}
-              disabled={saving}
-            />
+            {#if modal === 'edit' && (selectedTcc?.arquivo_bloqueado || selectedTcc?.status === '2')}
+              <p>O TCC já foi aprovado. O arquivo está bloqueado para alterações.</p>
+              {#if selectedTcc?.arquivo}
+                <DocumentLinks viewUrl={getFileUrl(selectedTcc.arquivo)} downloadUrl={getDownloadUrl(selectedTcc)} label="arquivo do TCC" />
+              {/if}
+            {:else}
+              <PdfUpload
+                bind:file={arquivo}
+                bind:error={fileError}
+                existingUrl={getFileUrl(selectedTcc?.arquivo)}
+                existingDownloadUrl={getDownloadUrl(selectedTcc)}
+                disabled={saving}
+              />
+            {/if}
           </div>
 
           {#if formError}

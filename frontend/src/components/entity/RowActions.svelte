@@ -4,6 +4,7 @@
   export let disabled = false;
   export let opening = false;
   export let deleting = false;
+  export let showDelete = true;
   export let onView = () => {};
   export let onEdit = () => {};
   export let onDelete = () => {};
@@ -16,7 +17,9 @@
   <button class="row-actions__button" onclick={onEdit} {disabled}>
     Editar
   </button>
-  <button class="row-actions__button row-actions__button--danger" onclick={onDelete} {disabled}>
-    {deleting ? 'Excluindo...' : 'Excluir'}
-  </button>
+  {#if showDelete}
+    <button class="row-actions__button row-actions__button--danger" onclick={onDelete} {disabled}>
+      {deleting ? 'Excluindo...' : 'Excluir'}
+    </button>
+  {/if}
 </div>

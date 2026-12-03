@@ -2,6 +2,7 @@
 <script>
   import Dashboard from "./pages/Dashboard.svelte";
   import TCCs from "./pages/TCCs.svelte";
+  import Defesas from "./pages/Defesas.svelte";
   import Alunos from "./pages/Alunos.svelte";
   import Professores from "./pages/Professores.svelte";
   import Cursos from "./pages/Cursos.svelte";
@@ -16,6 +17,7 @@
       itens: [
         { nome: "Dashboard", icone: "dashboard" },
         { nome: "TCCs", icone: "description" },
+        { nome: "Defesas e avaliações", icone: "event_available" },
         { nome: "Alunos", icone: "school" },
         { nome: "Professores", icone: "co_present" },
       ],
@@ -103,6 +105,8 @@
         <Dashboard />
       {:else if paginaAtual === "TCCs"}
         <TCCs />
+      {:else if paginaAtual === "Defesas e avaliações"}
+        <Defesas />
       {:else if paginaAtual === "Alunos"}
         <Alunos />
       {:else if paginaAtual === "Professores"}

@@ -33,6 +33,7 @@
   export let fields = [];
   export let detalhes = null;
   export let deleteWarning = '';
+  export let showDelete = true;
 
   let rows = [];
   let loading = true;
@@ -215,6 +216,7 @@
     >
       <svelte:fragment slot="actions" let:item>
         <RowActions
+          {showDelete}
           disabled={ocupado}
           opening={abrindoId === item.id}
           deleting={excluindoId === item.id}
