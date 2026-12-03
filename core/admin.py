@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import UnidadeAcademica, Departamento, Curso, Aluno, Professor, TCC
+from .models import UnidadeAcademica, Departamento, Curso, Aluno, Professor, TCC, Defesa, Avaliacao
 
 @admin.register(UnidadeAcademica)
 class UnidadeAcademicaAdmin(admin.ModelAdmin):
@@ -26,3 +26,16 @@ class TCCAdmin(admin.ModelAdmin):
     list_display = ('titulo', 'aluno', 'orientador', 'status', 'tipo', 'semestre_letivo_defesa')
     list_filter = ('status', 'tipo', 'semestre_letivo_defesa', 'idioma')
     search_fields = ('titulo', 'resumo', 'palavras_chave')
+
+    def get_readonly_fields(self, request, obj=None):
+        return ('arquivo', 'arquivo_bloqueado') if obj and obj.arquivo_bloqueado else ('arquivo_bloqueado',)
+
+
+@admin.register(Defesa)
+class DefesaAdmin(admin.ModelAdmin):
+    list_display = ('tcc', 'data', 'horario', 'local')
+
+
+@admin.register(Avaliacao)
+class AvaliacaoAdmin(admin.ModelAdmin):
+    list_display = ('defesa', 'professor', 'nota')
