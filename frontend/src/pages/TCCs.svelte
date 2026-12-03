@@ -4,6 +4,7 @@
   import Modal from '../components/Modal.svelte';
   import PdfUpload from '../components/PdfUpload.svelte';
   import DocumentLinks from '../components/DocumentLinks.svelte';
+  import SearchableSelect from '../components/SearchableSelect.svelte';
   import StatusBadge from '../components/StatusBadge.svelte';
 
   /** @typedef {{ id: number; nome: string; matricula?: string }} Registro */
@@ -136,6 +137,12 @@
       loading = false;
     }
   }
+
+  $: opcoesAlunos = alunos.map((aluno) => ({
+    value: aluno.id,
+    label: aluno.matricula ? `${aluno.nome} (${aluno.matricula})` : aluno.nome
+  }));
+  $: opcoesProfessores = professores.map((professor) => ({ value: professor.id, label: professor.nome }));
 
   /** @param {Registro[]} collection @param {number | string | RegistroRelacionado | null | undefined} id */
   function getName(collection, id, fallback = 'Não informado') {
@@ -696,32 +703,35 @@
 
           <div class="form-group">
             <label for="aluno">Aluno *</label>
-            <select id="aluno" bind:value={form.aluno} required>
-              <option value="">Selecione o aluno</option>
-              {#each alunos as aluno}
-                <option value={aluno.id}>{aluno.nome}{aluno.matricula ? ` (${aluno.matricula})` : ''}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="aluno"
+              bind:value={form.aluno}
+              options={opcoesAlunos}
+              placeholder="Buscar aluno por nome ou matrícula..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="orientador">Orientador *</label>
-            <select id="orientador" bind:value={form.orientador} required>
-              <option value="">Selecione o orientador</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="orientador"
+              bind:value={form.orientador}
+              options={opcoesProfessores}
+              placeholder="Buscar orientador..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="coorientador">Coorientador</label>
-            <select id="coorientador" bind:value={form.coorientador}>
-              <option value="">Nenhum</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="coorientador"
+              bind:value={form.coorientador}
+              options={opcoesProfessores}
+              placeholder="Buscar coorientador..."
+              emptyLabel="Nenhum"
+            />
           </div>
 
           <div class="form-group">
@@ -765,32 +775,35 @@
 
           <div class="form-group">
             <label for="presidente">Presidente da banca *</label>
-            <select id="presidente" bind:value={form.presidente} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="presidente"
+              bind:value={form.presidente}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="primeiro_membro">Primeiro membro *</label>
-            <select id="primeiro_membro" bind:value={form.primeiro_membro} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="primeiro_membro"
+              bind:value={form.primeiro_membro}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="segundo_membro">Segundo membro *</label>
-            <select id="segundo_membro" bind:value={form.segundo_membro} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="segundo_membro"
+              bind:value={form.segundo_membro}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group full">
