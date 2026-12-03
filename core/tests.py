@@ -115,3 +115,63 @@ class TCCAPITest(APITestCase):
                 self.assertEqual(resposta.status_code, status.HTTP_400_BAD_REQUEST, resposta.data)
                 self.assertIn('arquivo', resposta.data)
                 self.assertEqual(self.client.get(url).data['arquivo'], cadastrado['arquivo'])
+
+    def test_pdf_fica_imutavel_apos_aprovacao_mesmo_com_status_revertido(self):
+        cadastrado = self.cadastrar_com_pdf()
+        url = reverse('tcc-detail', args=[cadastrado['id']])
+        self.assertEqual(self.client.patch(url, {'status': '2'}, format='json').status_code, 200)
+        novo = SimpleUploadedFile('novo.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+        resposta = self.client.patch(url, {'arquivo': novo}, format='multipart')
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn('arquivo', resposta.data)
+        self.assertEqual(self.client.patch(url, {'status': '1'}, format='json').status_code, 200)
+        novo = SimpleUploadedFile('novo.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+        self.assertEqual(self.client.patch(url, {'arquivo': novo}, format='multipart').status_code, 400)
+        atual = self.client.get(url).data
+        self.assertEqual(atual['arquivo'], cadastrado['arquivo'])
+        self.assertTrue(atual['arquivo_bloqueado'])
+
+    def test_aprovacao_inicial_bloqueia_substituicao_do_pdf(self):
+        arquivo = SimpleUploadedFile('final.pdf', b'%PDF-1.4\n%%EOF', content_type='application/pdf')
+        resposta = self.client.post(reverse('tcc-list'), {**self.dados, 'status': '2', 'arquivo': arquivo}, format='multipart')
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        self.assertTrue(resposta.data['arquivo_bloqueado'])
+        self.assertEqual(self.client.patch(reverse('tcc-detail', args=[resposta.data['id']]), {
+            'titulo': 'Título corrigido'
+        }, format='json').status_code, 200)
+
+    def test_aluno_pode_ser_cadastrado_e_editado_sem_exclusao(self):
+        curso = Curso.objects.first()
+        resposta = self.client.post(reverse('aluno-list'), {'nome': 'Nova Aluna', 'matricula': '20260002', 'curso': curso.pk}, format='json')
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        url = reverse('aluno-detail', args=[resposta.data['id']])
+        self.assertEqual(self.client.patch(url, {'nome': 'Nome Corrigido'}, format='json').status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 405)
+        self.assertEqual(Aluno.objects.get(pk=resposta.data['id']).nome, 'Nome Corrigido')
+
+    def test_defesa_e_avaliacoes_da_banca(self):
+        tcc = TCC.objects.create(**{
+            **{k: (Aluno.objects.get(pk=v) if k == 'aluno' else Professor.objects.get(pk=v)) if k in {
+                'aluno', 'orientador', 'coorientador', 'presidente', 'primeiro_membro', 'segundo_membro'
+            } else v for k, v in self.dados.items()}
+        })
+        resposta = self.client.post(reverse('defesa-list'), {
+            'tcc': tcc.pk, 'data': '2027-07-15', 'horario': '14:00', 'local': 'Sala 101'
+        }, format='json')
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        defesa_id = resposta.data['id']
+        self.assertEqual(self.client.post(reverse('defesa-list'), {
+            'tcc': tcc.pk, 'data': '2027-07-16', 'horario': '14:00', 'local': 'Sala 102'
+        }, format='json').status_code, 400)
+
+        avaliacao = {'defesa': defesa_id, 'professor': tcc.presidente_id, 'nota': '8.50', 'parecer': 'Bom trabalho.'}
+        resposta = self.client.post(reverse('avaliacao-list'), avaliacao, format='json')
+        self.assertEqual(resposta.status_code, 201, resposta.data)
+        self.assertEqual(self.client.post(reverse('avaliacao-list'), avaliacao, format='json').status_code, 400)
+        self.assertEqual(self.client.post(reverse('avaliacao-list'), {**avaliacao, 'professor': tcc.orientador_id}, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(reverse('avaliacao-detail', args=[resposta.data['id']]), {
+            'nota': '10.01'
+        }, format='json').status_code, 400)
+        self.assertEqual(self.client.patch(reverse('avaliacao-detail', args=[resposta.data['id']]), {
+            'nota': '9.00'
+        }, format='json').status_code, 200)

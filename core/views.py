@@ -2,12 +2,13 @@ from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.db.models import Count
+from django.db import transaction
 from django.http import FileResponse, Http404
 from pathlib import Path
-from .models import UnidadeAcademica, Departamento, Curso, Aluno, Professor, TCC
+from .models import UnidadeAcademica, Departamento, Curso, Aluno, Professor, TCC, Defesa, Avaliacao
 from .serializers import (
     UnidadeAcademicaSerializer, DepartamentoSerializer, CursoSerializer,
-    AlunoSerializer, ProfessorSerializer, TCCSerializer
+    AlunoSerializer, ProfessorSerializer, TCCSerializer, DefesaSerializer, AvaliacaoSerializer
 )
 
 class UnidadeAcademicaViewSet(viewsets.ModelViewSet):
@@ -34,6 +35,9 @@ class AlunoViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter]
     search_fields = ['nome', 'matricula']
 
+    # A interface e a API não oferecem exclusão de alunos.
+    http_method_names = ['get', 'post', 'put', 'patch', 'head', 'options']
+
 class ProfessorViewSet(viewsets.ModelViewSet):
     queryset = Professor.objects.all()
     serializer_class = ProfessorSerializer
@@ -45,6 +49,12 @@ class TCCViewSet(viewsets.ModelViewSet):
     serializer_class = TCCSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ['titulo', 'resumo']
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        # Serializa alterações concorrentes de arquivo e aprovação.
+        self.queryset = TCC.objects.select_for_update()
+        return super().update(request, *args, **kwargs)
 
     @action(detail=True, methods=['get'])
     def download(self, request, pk=None):
@@ -95,3 +105,13 @@ class TCCViewSet(viewsets.ModelViewSet):
             'por_departamento': {item['orientador__departamento__nome']: item['total'] for item in por_departamento},
             'por_unidade_academica': {item['orientador__departamento__unidade_academica__nome']: item['total'] for item in por_unidade}
         })
+
+
+class DefesaViewSet(viewsets.ModelViewSet):
+    queryset = Defesa.objects.select_related('tcc').prefetch_related('avaliacoes').all()
+    serializer_class = DefesaSerializer
+
+
+class AvaliacaoViewSet(viewsets.ModelViewSet):
+    queryset = Avaliacao.objects.select_related('defesa__tcc', 'professor').all()
+    serializer_class = AvaliacaoSerializer
