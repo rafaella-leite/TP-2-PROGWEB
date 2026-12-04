@@ -14,7 +14,7 @@
     <div class="card-icon" class:blue={color === 'blue'}
       class:gold={color === 'gold'}
       class:red={color === 'red'}>
-      {icon}
+      <span class="material-symbols-rounded" aria-hidden="true">{icon}</span>
     </div>
   </div>
 

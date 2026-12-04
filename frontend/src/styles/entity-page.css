@@ -1,0 +1,118 @@
+.entity-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+
+.entity-page__control {
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 12px;
+}
+
+.entity-page__button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.entity-page__button--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+}
+
+.entity-page__button--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.entity-page__button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.entity-page__link-button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+.entity-page__muted {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.entity-page__refresh {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.entity-page__refresh:hover {
+  background: var(--color-mint);
+}
+
+.entity-page__refresh:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+
+.entity-page__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.entity-page__card {
+  min-width: 0;
+  padding: 22px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.entity-page__heading {
+  margin-bottom: 20px;
+}
+
+.entity-page__heading h2 {
+  font-size: 16px;
+}
+
+.entity-page__heading p {
+  margin-top: 5px;
+}
+
+.entity-page__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 760px) {
+  .entity-page {
+    gap: 18px;
+  }
+
+  .entity-page__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .entity-page__card {
+    padding: 15px;
+  }
+}

@@ -1,0 +1,16 @@
+.entity-details {
+  display: grid;
+  gap: 14px;
+}
+
+.entity-details dt {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.entity-details dd {
+  margin-top: 2px;
+  color: var(--color-text);
+  font-size: 14px;
+}

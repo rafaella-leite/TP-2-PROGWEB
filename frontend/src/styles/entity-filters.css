@@ -1,0 +1,30 @@
+.entity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.entity-filters__search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.entity-filters__select {
+  min-width: 180px;
+  color: var(--color-text);
+}
+
+.entity-filters__select:focus {
+  outline: none;
+  border-color: var(--color-secondary);
+}
+
+@media (max-width: 760px) {
+  .entity-filters__search,
+  .entity-filters__select {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}

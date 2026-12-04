@@ -1,28 +1,35 @@
+
 <script>
-  import Dashboard from './pages/Dashboard.svelte';
-  import TCCs from './pages/TCCs.svelte';
+  import Dashboard from "./pages/Dashboard.svelte";
+  import TCCs from "./pages/TCCs.svelte";
+  import Defesas from "./pages/Defesas.svelte";
+  import Alunos from "./pages/Alunos.svelte";
+  import Professores from "./pages/Professores.svelte";
+  import Cursos from "./pages/Cursos.svelte";
+  import Departamentos from "./pages/Departamentos.svelte";
+  import UnidadesAcademicas from "./pages/UnidadesAcademicas.svelte";
 
-
-  let paginaAtual = 'Dashboard';
+  let paginaAtual = "Dashboard";
 
   const menu = [
     {
-      grupo: 'GERENCIAMENTO',
+      grupo: "GERENCIAMENTO",
       itens: [
-        { nome: 'Dashboard', icone: '▦' },
-        { nome: 'TCCs', icone: '▤' },
-        { nome: 'Alunos', icone: '♙' },
-        { nome: 'Professores', icone: '♧' }
-      ]
+        { nome: "Dashboard", icone: "dashboard" },
+        { nome: "TCCs", icone: "description" },
+        { nome: "Defesas e avaliações", icone: "event_available" },
+        { nome: "Alunos", icone: "school" },
+        { nome: "Professores", icone: "co_present" },
+      ],
     },
     {
-      grupo: 'INSTITUCIONAL',
+      grupo: "INSTITUCIONAL",
       itens: [
-        { nome: 'Cursos', icone: '▣' },
-        { nome: 'Departamentos', icone: '▥' },
-        { nome: 'Unidades acadêmicas', icone: '⌂' }
-      ]
-    }
+        { nome: "Cursos", icone: "menu_book" },
+        { nome: "Departamentos", icone: "apartment" },
+        { nome: "Unidades acadêmicas", icone: "account_balance" },
+      ],
+    },
   ];
 </script>
 
@@ -32,6 +39,7 @@
     name="description"
     content="Sistema de gerenciamento de Trabalhos de Conclusão de Curso"
   />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
 </svelte:head>
 
 <div class="app-layout">
@@ -48,10 +56,14 @@
               <button
                 class:active={paginaAtual === item.nome}
                 class="menu-item"
-                onclick={() => paginaAtual = item.nome}
+                aria-label={item.nome}
+                title={item.nome}
+                onclick={() => (paginaAtual = item.nome)}
               >
-                <span class="menu-icon">{item.icone}</span>
-                <span>{item.nome}</span>
+                <span class="menu-icon material-symbols-rounded" aria-hidden="true">
+                  {item.icone}
+                </span>
+                <span class="menu-label">{item.nome}</span>
               </button>
             {/each}
           </div>
@@ -76,9 +88,7 @@
       </div>
 
       <div class="header-actions">
-        <span class="header-date">
-          Painel de gerenciamento
-        </span>
+        <span class="header-date">Painel de gerenciamento</span>
 
         <div class="profile">
           <div class="profile-avatar">A</div>
@@ -90,14 +100,23 @@
       </div>
     </header>
 
-    
     <section class="page-content">
-      {#if paginaAtual === 'Dashboard'}
+      {#if paginaAtual === "Dashboard"}
         <Dashboard />
-
-      {:else if paginaAtual === 'TCCs'}
+      {:else if paginaAtual === "TCCs"}
         <TCCs />
-
+      {:else if paginaAtual === "Defesas e avaliações"}
+        <Defesas />
+      {:else if paginaAtual === "Alunos"}
+        <Alunos />
+      {:else if paginaAtual === "Professores"}
+        <Professores />
+      {:else if paginaAtual === "Cursos"}
+        <Cursos />
+      {:else if paginaAtual === "Departamentos"}
+        <Departamentos />
+      {:else if paginaAtual === "Unidades acadêmicas"}
+        <UnidadesAcademicas />
       {:else}
         <div class="page-heading">
           <div>
@@ -108,7 +127,6 @@
         </div>
       {/if}
     </section>
-
   </main>
 </div>
 
@@ -116,40 +134,38 @@
   .app-layout {
     display: flex;
     min-height: 100vh;
+    width: 100%;
   }
+
+  /* SIDEBAR */
 
   .sidebar {
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
-
     width: 250px;
     min-width: 250px;
     height: 100vh;
-
     background: var(--color-primary);
     color: white;
-
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-
     padding: 30px 18px 20px;
     box-sizing: border-box;
-
     overflow-y: auto;
     z-index: 100;
   }
 
   .sidebar-heading {
-    font-family: 'Manrope', sans-serif;
+    font-family: "Manrope", sans-serif;
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 1.2px;
     padding: 0 12px;
     margin-bottom: 42px;
-    color: #D2E8DF;
+    color: #d2e8df;
   }
 
   .menu-group {
@@ -161,7 +177,7 @@
     font-size: 10px;
     letter-spacing: 1px;
     font-weight: 600;
-    color: #A9C5BA;
+    color: #a9c5ba;
     padding: 0 12px;
     margin-bottom: 12px;
   }
@@ -174,12 +190,13 @@
     padding: 12px;
     border: 0;
     border-radius: 9px;
-    color: #D5E4DD;
+    color: #d5e4dd;
     background: transparent;
     text-align: left;
     font-size: 13px;
     margin-bottom: 5px;
-    transition: background 0.2s;
+    transition: background 0.2s, color 0.2s;
+    cursor: pointer;
   }
 
   .menu-item:hover,
@@ -190,8 +207,10 @@
 
   .menu-icon {
     width: 20px;
-    font-size: 18px;
+    min-width: 20px;
+    font-size: 20px;
     text-align: center;
+    line-height: 1;
   }
 
   .sidebar-footer {
@@ -199,7 +218,7 @@
     align-items: center;
     gap: 9px;
     padding: 12px;
-    color: #D2E8DF;
+    color: #d2e8df;
     font-size: 11px;
     border-top: 1px solid #397568;
   }
@@ -208,14 +227,20 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #75A99A;
+    background: #75a99a;
   }
+
+  /* ÁREA PRINCIPAL */
 
   .main-area {
     flex: 1;
     min-width: 0;
+    width: calc(100% - 250px);
     margin-left: 250px;
+    box-sizing: border-box;
   }
+
+  /* HEADER */
 
   .header {
     height: 76px;
@@ -225,6 +250,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 38px;
+    box-sizing: border-box;
   }
 
   .breadcrumb {
@@ -233,6 +259,7 @@
     align-items: center;
     font-size: 12px;
     color: var(--color-text-secondary);
+    min-width: 0;
   }
 
   .breadcrumb strong {
@@ -240,7 +267,7 @@
   }
 
   .breadcrumb-separator {
-    color: #C4CEC8;
+    color: #c4cec8;
   }
 
   .header-actions,
@@ -271,6 +298,7 @@
     display: grid;
     place-items: center;
     font-weight: 700;
+    flex-shrink: 0;
   }
 
   .profile-info {
@@ -284,8 +312,13 @@
     color: var(--color-text-secondary);
   }
 
+  /* CONTEÚDO */
+
   .page-content {
+    width: 100%;
+    min-width: 0;
     padding: 38px;
+    box-sizing: border-box;
   }
 
   .page-heading {
@@ -309,56 +342,52 @@
     font-size: 13px;
   }
 
-  .dashboard-placeholder {
-    background: white;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    padding: 55px 25px;
-    text-align: center;
-  }
-
-  .placeholder-icon {
-    width: 48px;
-    height: 48px;
-    display: grid;
-    place-items: center;
-    border-radius: 12px;
-    background: var(--color-mint);
-    color: var(--color-primary);
-    font-size: 24px;
-    margin: 0 auto 15px;
-  }
-
-  .dashboard-placeholder h2 {
-    font-size: 17px;
-    margin-bottom: 8px;
-  }
-
-  .dashboard-placeholder p {
-    color: var(--color-text-secondary);
-    font-size: 12px;
-  }
+  /* TABLETS E CELULARES */
 
   @media (max-width: 760px) {
     .sidebar {
       width: 65px;
       min-width: 65px;
+      max-width: 65px;
       padding: 20px 7px;
+      align-items: center;
     }
 
     .sidebar-heading,
     .group-title,
-    .menu-item span:not(.menu-icon),
+    .menu-label,
     .sidebar-footer {
       display: none;
     }
 
+    .menu-group {
+      width: 100%;
+      margin-bottom: 22px;
+    }
+
     .menu-item {
+      width: 51px;
+      height: 48px;
+      padding: 0;
+      margin: 0 auto 8px;
       justify-content: center;
-      padding: 12px 5px;
+      border-radius: 11px;
+    }
+
+    .menu-icon {
+      display: block;
+      width: 24px;
+      min-width: 24px;
+      font-size: 23px;
+    }
+
+    .main-area {
+      width: calc(100% - 65px);
+      margin-left: 65px;
     }
 
     .header {
+      height: 64px;
       padding: 0 16px;
     }
 
@@ -367,8 +396,52 @@
       display: none;
     }
 
+    .header-actions {
+      gap: 0;
+    }
+
     .page-content {
+      width: 100%;
       padding: 24px 16px;
+    }
+  }
+
+  /* CELULARES PEQUENOS */
+
+  @media (max-width: 400px) {
+    .sidebar {
+      width: 58px;
+      min-width: 58px;
+      max-width: 58px;
+      padding: 18px 4px;
+    }
+
+    .menu-item {
+      width: 48px;
+      height: 46px;
+    }
+
+    .main-area {
+      width: calc(100% - 58px);
+      margin-left: 58px;
+    }
+
+    .header {
+      padding: 0 12px;
+    }
+
+    .breadcrumb {
+      gap: 7px;
+      font-size: 11px;
+    }
+
+    .profile-avatar {
+      width: 33px;
+      height: 33px;
+    }
+
+    .page-content {
+      padding: 20px 12px;
     }
   }
 </style>

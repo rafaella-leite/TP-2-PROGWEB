@@ -1,0 +1,9 @@
+.entity-form {
+  display: grid;
+  gap: 16px;
+}
+
+.entity-form__error {
+  color: var(--color-danger);
+  font-size: 13px;
+}

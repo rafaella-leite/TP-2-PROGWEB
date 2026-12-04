@@ -98,6 +98,38 @@ class TCC(models.Model):
     
     status = models.CharField(max_length=1, choices=STATUS_CHOICES, default='0')
     arquivo = models.FileField(upload_to='tccs/', null=True, blank=True)
+    arquivo_bloqueado = models.BooleanField(default=False, editable=False)
+
+    def save(self, *args, **kwargs):
+        if self.status == '2':
+            self.arquivo_bloqueado = True
+            if kwargs.get('update_fields') is not None:
+                kwargs['update_fields'] = set(kwargs['update_fields']) | {'arquivo_bloqueado'}
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.titulo
+
+
+class Defesa(models.Model):
+    tcc = models.OneToOneField(TCC, on_delete=models.CASCADE, related_name='defesa')
+    data = models.DateField()
+    horario = models.TimeField()
+    local = models.CharField(max_length=255)
+    observacoes = models.TextField(blank=True)
+
+    def __str__(self):
+        return f'Defesa de {self.tcc.titulo}'
+
+
+class Avaliacao(models.Model):
+    defesa = models.ForeignKey(Defesa, on_delete=models.CASCADE, related_name='avaliacoes')
+    professor = models.ForeignKey(Professor, on_delete=models.PROTECT, related_name='avaliacoes')
+    nota = models.DecimalField(max_digits=4, decimal_places=2)
+    parecer = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['defesa', 'professor'], name='avaliacao_unica_por_membro')]
+
+    def __str__(self):
+        return f'Avaliação de {self.professor} para {self.defesa}'

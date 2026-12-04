@@ -1,8 +1,13 @@
 
 <script>
   import { onMount } from 'svelte';
+  import Modal from '../components/Modal.svelte';
+  import PdfUpload from '../components/PdfUpload.svelte';
+  import DocumentLinks from '../components/DocumentLinks.svelte';
+  import SearchableSelect from '../components/SearchableSelect.svelte';
+  import StatusBadge from '../components/StatusBadge.svelte';
 
-  /** @typedef {{ id: number; nome: string }} Registro */
+  /** @typedef {{ id: number; nome: string; matricula?: string }} Registro */
   /** @typedef {{
    * id: number;
    * titulo: string;
@@ -17,11 +22,11 @@
    * primeiro_membro: number | string;
    * segundo_membro: number | string;
    * semestre_letivo_defesa: string | null;
-   * status: string;
-   * status_display?: string;
+   * status: '0' | '1' | '2' | '3';
    * tipo_display?: string;
    * idioma_display?: string;
    * arquivo?: string | null;
+   * arquivo_bloqueado?: boolean;
    * }} TCC */
   /** @typedef {{
    * titulo: string; resumo: string; palavras_chave: string; tipo: string;
@@ -32,8 +37,7 @@
    * }} FormularioTCC */
   /** @typedef {{ nome?: string }} RegistroRelacionado */
 
-  const API = 'http://127.0.0.1:8000/api';
-  const MEDIA = 'http://127.0.0.1:8000';
+  const API = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
 
   const STATUS_OPTIONS = [
     { value: '0', label: 'Em Elaboração' },
@@ -68,7 +72,12 @@
 
   let loading = true;
   let saving = false;
-  let errorMessage = '';
+  /** @type {number | null} */
+  let deletingId = null;
+  let loadError = '';
+  let actionError = '';
+  let formError = '';
+  let fileError = '';
   let successMessage = '';
   let search = '';
   let filtroStatus = '';
@@ -76,14 +85,13 @@
   let filtroIdioma = '';
   let currentPage = 1;
   const pageSize = 10;
-  let modalOpen = false;
-  let detailsOpen = false;
-  /** @type {number | null} */
-  let editingId = null;
+  /** @type {'create' | 'edit' | 'details' | 'status' | null} */
+  let modal = null;
   /** @type {TCC | null} */
   let selectedTcc = null;
   /** @type {File | null} */
   let arquivo = null;
+  let novoStatus = '';
 
   /** @returns {FormularioTCC} */
   function createEmptyForm() {
@@ -97,9 +105,18 @@
   /** @type {FormularioTCC} */
   let form = createEmptyForm();
 
+  /** @param {string} path @param {RequestInit} [options] */
+  async function requestApi(path, options) {
+    try {
+      return await fetch(`${API}/${path}`, options);
+    } catch {
+      throw new Error('Não foi possível conectar à API. Tente novamente.');
+    }
+  }
+
   /** @param {string} endpoint @returns {Promise<any[]>} */
   async function getData(endpoint) {
-    const response = await fetch(`${API}/${endpoint}/`);
+    const response = await requestApi(`${endpoint}/`);
     if (!response.ok) throw new Error(`Erro ao carregar ${endpoint}.`);
     const data = await response.json();
     return Array.isArray(data) ? data : (data.results || []);
@@ -107,44 +124,33 @@
 
   async function loadData() {
     loading = true;
-    errorMessage = '';
+    loadError = '';
     try {
       const [tccData, alunoData, professorData] = await Promise.all([
         getData('tccs'), getData('alunos'), getData('professores')
       ]);
-      tccs = /** @type {TCC[]} */ (tccData);
-      alunos = /** @type {Registro[]} */ (alunoData);
-      professores = /** @type {Registro[]} */ (professorData);
+      tccs = /** @type {TCC[]} */ (tccData).sort((a, b) => b.id - a.id);
+      alunos = /** @type {Registro[]} */ (alunoData).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+      professores = /** @type {Registro[]} */ (professorData).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : 'Não foi possível carregar os dados.';
+      loadError = error instanceof Error ? error.message : 'Não foi possível carregar os dados.';
     } finally {
       loading = false;
     }
   }
 
+  $: opcoesAlunos = alunos.map((aluno) => ({
+    value: aluno.id,
+    label: aluno.matricula ? `${aluno.nome} (${aluno.matricula})` : aluno.nome
+  }));
+  $: opcoesProfessores = professores.map((professor) => ({ value: professor.id, label: professor.nome }));
+
   /** @param {Registro[]} collection @param {number | string | RegistroRelacionado | null | undefined} id */
-  function getName(collection, id) {
-    if (id === null || id === undefined || id === '') return 'Não informado';
-    if (typeof id === 'object') return id.nome || 'Não informado';
+  function getName(collection, id, fallback = 'Não informado') {
+    if (id === null || id === undefined || id === '') return fallback;
+    if (typeof id === 'object') return id.nome || fallback;
     const item = collection.find((registro) => String(registro.id) === String(id));
-    return item?.nome || 'Não informado';
-  }
-
-  /** @param {string | number} status */
-  function getStatusClass(status) {
-    /** @type {Record<string, string>} */
-    const classes = {
-      '0': 'status-draft', '1': 'status-sent',
-      '2': 'status-approved', '3': 'status-rejected'
-    };
-    return classes[String(status)] || 'status-draft';
-  }
-
-  /** @param {TCC} tcc */
-  function getStatusLabel(tcc) {
-    return tcc.status_display ||
-      STATUS_OPTIONS.find((option) => option.value === String(tcc.status))?.label ||
-      'Não informado';
+    return item?.nome || fallback;
   }
 
   /** @param {TCC} tcc */
@@ -157,16 +163,23 @@
     return tcc.idioma_display || IDIOMA_OPTIONS.find((option) => option.value === tcc.idioma)?.label || tcc.idioma || 'Não informado';
   }
 
+  /** @param {string} value */
+  function normalizeSearch(value) {
+    return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  }
+
+  $: term = normalizeSearch(search.trim());
   $: filteredTccs = tccs.filter((tcc) => {
-    const term = search.trim().toLowerCase();
-    const alunoNome = getName(alunos, tcc.aluno).toLowerCase();
-    const orientadorNome = getName(professores, tcc.orientador).toLowerCase();
-    const matchesSearch = !term || String(tcc.titulo || '').toLowerCase().includes(term) ||
-      String(tcc.resumo || '').toLowerCase().includes(term) || alunoNome.includes(term) || orientadorNome.includes(term);
     const matchesStatus = !filtroStatus || String(tcc.status) === filtroStatus;
     const matchesTipo = !filtroTipo || tcc.tipo === filtroTipo;
     const matchesIdioma = !filtroIdioma || tcc.idioma === filtroIdioma;
-    return matchesSearch && matchesStatus && matchesTipo && matchesIdioma;
+    if (!(matchesStatus && matchesTipo && matchesIdioma)) return false;
+    if (!term) return true;
+
+    return [
+      tcc.titulo, tcc.resumo, tcc.palavras_chave,
+      getName(alunos, tcc.aluno, ''), getName(professores, tcc.orientador, '')
+    ].some((field) => normalizeSearch(field).includes(term));
   });
 
   $: totalPages = Math.max(1, Math.ceil(filteredTccs.length / pageSize));
@@ -178,19 +191,36 @@
   $: totalReprovados = tccs.filter((tcc) => String(tcc.status) === '3').length;
   $: if (currentPage > totalPages) currentPage = totalPages;
 
-  function resetPage() { currentPage = 1; }
-  function clearFilters() {
-    search = ''; filtroStatus = ''; filtroTipo = ''; filtroIdioma = ''; currentPage = 1;
+  $: missingReferences = alunos.length === 0 || professores.length === 0;
+
+  function resetPage() {
+    currentPage = 1;
   }
+
+  function clearFilters() {
+    search = '';
+    filtroStatus = '';
+    filtroTipo = '';
+    filtroIdioma = '';
+    resetPage();
+  }
+
+  function resetFormFeedback() {
+    formError = '';
+    fileError = '';
+    arquivo = null;
+  }
+
   function openCreateModal() {
-    editingId = null; selectedTcc = null; form = createEmptyForm(); arquivo = null;
-    errorMessage = ''; detailsOpen = false; modalOpen = true;
+    selectedTcc = null;
+    form = createEmptyForm();
+    resetFormFeedback();
+    modal = 'create';
   }
 
   /** @param {TCC} tcc */
   function openEditModal(tcc) {
-    editingId = tcc.id;
-    selectedTcc = null;
+    selectedTcc = tcc;
     form = {
       titulo: tcc.titulo || '', resumo: tcc.resumo || '', palavras_chave: tcc.palavras_chave || '',
       tipo: tcc.tipo || 'MONOGRAFIA', idioma: tcc.idioma || 'PT',
@@ -199,32 +229,55 @@
       segundo_membro: tcc.segundo_membro ?? '', semestre_letivo_defesa: tcc.semestre_letivo_defesa || '',
       status: String(tcc.status ?? '0')
     };
-    arquivo = null; errorMessage = ''; detailsOpen = false; modalOpen = true;
+    resetFormFeedback();
+    modal = 'edit';
   }
 
   /** @param {TCC} tcc */
-  function openDetails(tcc) { selectedTcc = tcc; detailsOpen = true; modalOpen = true; }
-
-  function closeModal() {
-    modalOpen = false; detailsOpen = false; selectedTcc = null; editingId = null;
-    arquivo = null; errorMessage = '';
+  function openDetails(tcc) {
+    selectedTcc = tcc;
+    modal = 'details';
   }
 
-  /** @param {Event} event */
-  function handleFileChange(event) {
-    const input = /** @type {HTMLInputElement} */ (event.currentTarget);
-    arquivo = input.files?.[0] || null;
+  /** @param {TCC} tcc */
+  function openStatusModal(tcc) {
+    selectedTcc = tcc;
+    novoStatus = String(tcc.status);
+    formError = '';
+    modal = 'status';
+  }
+
+  function closeModal() {
+    modal = null;
+    selectedTcc = null;
+    resetFormFeedback();
+  }
+
+  /** @param {Response} response @param {string} fallback */
+  async function getApiError(response, fallback) {
+    const data = await response.json().catch(() => null);
+    if (!data || typeof data !== 'object') return fallback;
+
+    const messages = Object.values(data).flat().filter((message) => typeof message === 'string');
+    return messages.join(' ') || fallback;
   }
 
   function buildPayload() {
+    const { status, ...dados } = form;
+    const fields = {
+      ...dados,
+      coorientador: dados.coorientador || null,
+      semestre_letivo_defesa: dados.semestre_letivo_defesa || null,
+      ...(modal === 'create' ? { status } : {})
+    };
+
+    if (!arquivo) return fields;
+
     const payload = new FormData();
-    /** @type {[string, string | number][]} */
-    const entries = Object.entries(form);
-    entries.forEach(([key, value]) => {
-      if (value !== '' && value !== null && value !== undefined) payload.append(key, String(value));
-      else if (key === 'coorientador') payload.append(key, '');
-    });
-    if (arquivo) payload.append('arquivo', arquivo);
+    for (const [key, value] of Object.entries(fields)) {
+      payload.append(key, String(value ?? ''));
+    }
+    payload.append('arquivo', arquivo);
     return payload;
   }
 
@@ -237,32 +290,52 @@
     ];
     for (const [field, label] of requiredFields) {
       if (!String(form[field] ?? '').trim()) {
-        errorMessage = `Preencha o campo obrigatório: ${label}.`;
+        formError = `Preencha o campo obrigatório ${label}.`;
         return false;
       }
     }
     return true;
   }
 
-  async function saveTcc() {
-    errorMessage = '';
-    if (!validateForm()) return;
+  /** @param {SubmitEvent} event */
+  async function saveTcc(event) {
+    event.preventDefault();
+    formError = '';
+    if (saving || fileError || missingReferences || !validateForm()) return;
+    const id = modal === 'edit' ? selectedTcc?.id ?? null : null;
+    await persistTcc(id, buildPayload(), id === null ? 'TCC cadastrado com sucesso.' : 'TCC atualizado com sucesso.');
+  }
+
+  /** @param {SubmitEvent} event */
+  async function saveStatus(event) {
+    event.preventDefault();
+    if (!selectedTcc || saving || novoStatus === String(selectedTcc.status)) return;
+    await persistTcc(selectedTcc.id, { status: novoStatus }, 'Status atualizado com sucesso.');
+  }
+
+  /** @param {number | null} id @param {FormData | object} payload @param {string} message */
+  async function persistTcc(id, payload, message) {
     saving = true;
+    formError = '';
+    successMessage = '';
+    actionError = '';
     try {
-      const endpoint = editingId ? `${API}/tccs/${editingId}/` : `${API}/tccs/`;
-      const response = await fetch(endpoint, { method: editingId ? 'PATCH' : 'POST', body: buildPayload() });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        const details = data ? Object.entries(data)
-          .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`)
-          .join(' | ') : 'Não foi possível salvar o TCC.';
-        throw new Error(details);
-      }
-      successMessage = editingId ? 'TCC atualizado com sucesso!' : 'TCC cadastrado com sucesso!';
+      const multipart = payload instanceof FormData;
+      const response = await requestApi(id === null ? 'tccs/' : `tccs/${id}/`, {
+        method: id === null ? 'POST' : 'PATCH',
+        headers: multipart ? undefined : { 'Content-Type': 'application/json' },
+        body: multipart ? payload : JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(await getApiError(response, 'Não foi possível salvar o TCC.'));
+
+      /** @type {TCC} */
+      const saved = await response.json();
+      tccs = id === null ? [saved, ...tccs] : tccs.map((tcc) => tcc.id === id ? saved : tcc);
+      if (id === null) resetPage();
+      successMessage = message;
       closeModal();
-      await loadData();
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : 'Erro ao salvar o TCC.';
+      formError = error instanceof Error ? error.message : 'Não foi possível salvar o TCC.';
     } finally {
       saving = false;
     }
@@ -270,16 +343,21 @@
 
   /** @param {TCC} tcc */
   async function deleteTcc(tcc) {
+    if (deletingId !== null) return;
     const confirmed = confirm(`Deseja realmente excluir o TCC "${tcc.titulo}"?`);
     if (!confirmed) return;
-    errorMessage = ''; successMessage = '';
+    deletingId = tcc.id;
+    actionError = '';
+    successMessage = '';
     try {
-      const response = await fetch(`${API}/tccs/${tcc.id}/`, { method: 'DELETE' });
+      const response = await requestApi(`tccs/${tcc.id}/`, { method: 'DELETE' });
       if (!response.ok) throw new Error('Não foi possível excluir o TCC.');
-      successMessage = 'TCC excluído com sucesso!';
-      await loadData();
+      tccs = tccs.filter((item) => item.id !== tcc.id);
+      successMessage = 'TCC excluído com sucesso.';
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : 'Erro ao excluir o TCC.';
+      actionError = error instanceof Error ? error.message : 'Não foi possível excluir o TCC.';
+    } finally {
+      deletingId = null;
     }
   }
 
@@ -289,15 +367,20 @@
   /** @param {string | null | undefined} path */
   function getFileUrl(path) {
     if (!path) return '';
-    if (path.startsWith('http')) return path;
-    return `${MEDIA}${path.startsWith('/') ? '' : '/'}${path}`;
+    const apiUrl = new URL(API, window.location.href);
+    return new URL(path, apiUrl.origin).href;
+  }
+
+  /** @param {{ id: number, arquivo?: string | null } | null | undefined} tcc */
+  function getDownloadUrl(tcc) {
+    return tcc?.id && tcc.arquivo ? `${API}/tccs/${tcc.id}/download/` : '';
   }
 
   onMount(() => { void loadData(); });
 </script>
 
 <svelte:head>
-  <title>Gestão de TCCs</title>
+  <title>TCCs | Gestão de TCCs</title>
 </svelte:head>
 
 <div class="tcc-page">
@@ -307,22 +390,29 @@
       <p>Gerencie os trabalhos de conclusão de curso cadastrados.</p>
     </div>
 
-    <button class="primary-button" on:click={openCreateModal}>
+    <button class="primary-button" onclick={openCreateModal} disabled={loading || Boolean(loadError)}>
       + Novo TCC
     </button>
   </header>
 
-  {#if errorMessage && !modalOpen}
-    <div class="feedback error">
-      {errorMessage}
-      <button on:click={() => errorMessage = ''}>×</button>
+  {#if loadError}
+    <div class="feedback error" role="alert">
+      <span>{loadError}</span>
+      <button class="retry-button" onclick={loadData}>Tentar novamente</button>
+    </div>
+  {/if}
+
+  {#if actionError}
+    <div class="feedback error" role="alert">
+      {actionError}
+      <button aria-label="Dispensar mensagem" onclick={() => actionError = ''}>×</button>
     </div>
   {/if}
 
   {#if successMessage}
-    <div class="feedback success">
+    <div class="feedback success" role="status">
       {successMessage}
-      <button on:click={() => successMessage = ''}>×</button>
+      <button aria-label="Dispensar mensagem" onclick={() => successMessage = ''}>×</button>
     </div>
   {/if}
 
@@ -364,32 +454,33 @@
         class="search-input"
         type="search"
         bind:value={search}
-        on:input={resetPage}
+        oninput={resetPage}
+        aria-label="Buscar TCCs"
         placeholder="Buscar por título, aluno ou orientador..."
       />
 
-      <select bind:value={filtroStatus} on:change={resetPage}>
+      <select bind:value={filtroStatus} onchange={resetPage} aria-label="Filtrar por status">
         <option value="">Todos os status</option>
         {#each STATUS_OPTIONS as option}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
 
-      <select bind:value={filtroTipo} on:change={resetPage}>
+      <select bind:value={filtroTipo} onchange={resetPage} aria-label="Filtrar por tipo">
         <option value="">Todos os tipos</option>
         {#each TIPO_OPTIONS as option}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
 
-      <select bind:value={filtroIdioma} on:change={resetPage}>
+      <select bind:value={filtroIdioma} onchange={resetPage} aria-label="Filtrar por idioma">
         <option value="">Todos os idiomas</option>
         {#each IDIOMA_OPTIONS as option}
           <option value={option.value}>{option.label}</option>
         {/each}
       </select>
 
-      <button class="clear-button" on:click={clearFilters}>
+      <button class="clear-button" onclick={clearFilters}>
         Limpar filtros
       </button>
     </div>
@@ -397,7 +488,9 @@
     <div class="table-heading">
       <div>
         <h2>Trabalhos cadastrados</h2>
-        <p>{filteredTccs.length} registro(s) encontrado(s)</p>
+        {#if !loading && !loadError}
+          <p>{filteredTccs.length} {filteredTccs.length === 1 ? 'registro encontrado' : 'registros encontrados'}</p>
+        {/if}
       </div>
     </div>
 
@@ -422,10 +515,10 @@
                 Carregando registros...
               </td>
             </tr>
-          {:else if paginatedTccs.length === 0}
+          {:else if loadError || paginatedTccs.length === 0}
             <tr>
               <td colspan="7" class="table-message">
-                Nenhum TCC encontrado.
+                {loadError ? 'Listagem indisponível.' : 'Nenhum TCC encontrado.'}
               </td>
             </tr>
           {:else}
@@ -437,19 +530,20 @@
                 <td>{getTipoLabel(tcc)}</td>
                 <td>{getIdiomaLabel(tcc)}</td>
                 <td>
-                  <span class="status-badge {getStatusClass(tcc.status)}">
-                    {getStatusLabel(tcc)}
-                  </span>
+                  <StatusBadge status={tcc.status} />
                 </td>
                 <td>
                   <div class="row-actions">
-                    <button class="action-button" on:click={() => openDetails(tcc)}>
+                    <button class="action-button" onclick={() => openDetails(tcc)} disabled={deletingId === tcc.id}>
                       Ver
                     </button>
-                    <button class="action-button" on:click={() => openEditModal(tcc)}>
+                    <button class="action-button" onclick={() => openEditModal(tcc)} disabled={deletingId === tcc.id}>
                       Editar
                     </button>
-                    <button class="action-button delete-action" on:click={() => deleteTcc(tcc)}>
+                    <button class="action-button" onclick={() => openStatusModal(tcc)} disabled={deletingId === tcc.id}>
+                      Alterar status
+                    </button>
+                    <button class="action-button delete-action" onclick={() => deleteTcc(tcc)} disabled={deletingId !== null}>
                       Excluir
                     </button>
                   </div>
@@ -465,10 +559,10 @@
       <span>Página {currentPage} de {totalPages}</span>
 
       <div class="pagination">
-        <button on:click={previousPage} disabled={currentPage <= 1}>
+        <button onclick={previousPage} disabled={currentPage <= 1}>
           Anterior
         </button>
-        <button on:click={nextPage} disabled={currentPage >= totalPages}>
+        <button onclick={nextPage} disabled={currentPage >= totalPages}>
           Próxima
         </button>
       </div>
@@ -476,36 +570,14 @@
   </section>
 </div>
 
-{#if modalOpen}
-  <div class="modal-overlay" role="presentation">
-    <section
-      class="modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-    >
-      <header class="modal-header">
-        <div>
-          <h2 id="modal-title">
-            {#if detailsOpen}
-              Detalhes do TCC
-            {:else if editingId}
-              Editar TCC
-            {:else}
-              Novo TCC
-            {/if}
-          </h2>
-          <p>
-            {detailsOpen
-              ? 'Informações do trabalho cadastrado.'
-              : 'Preencha os dados do trabalho.'}
-          </p>
-        </div>
-
-        <button class="close-button" on:click={closeModal}>×</button>
-      </header>
-
-      {#if detailsOpen && selectedTcc}
+<Modal
+  open={modal !== null}
+  title={modal === 'details' ? 'Detalhes do TCC' : modal === 'edit' ? 'Editar TCC' : modal === 'status' ? 'Alterar status' : 'Novo TCC'}
+  size={modal === 'status' ? 'small' : 'large'}
+  closeDisabled={saving}
+  on:close={closeModal}
+>
+  {#if modal === 'details' && selectedTcc}
         <div class="details-grid">
           <div class="detail-item full">
             <span>Título</span>
@@ -569,30 +641,52 @@
 
           <div class="detail-item">
             <span>Status</span>
-            <span class="status-badge {getStatusClass(selectedTcc.status)}">
-              {getStatusLabel(selectedTcc)}
-            </span>
+            <StatusBadge status={selectedTcc.status} />
           </div>
 
-          {#if selectedTcc.arquivo}
-            <div class="detail-item full">
-              <span>Arquivo</span>
-              <a href={getFileUrl(selectedTcc.arquivo)} target="_blank" rel="noreferrer">
-                Abrir arquivo do TCC
-              </a>
-            </div>
-          {/if}
+          <div class="detail-item full">
+            <span>Arquivo</span>
+            {#if selectedTcc.arquivo}
+              <DocumentLinks
+                viewUrl={getFileUrl(selectedTcc.arquivo)}
+                downloadUrl={getDownloadUrl(selectedTcc)}
+                label="arquivo do TCC"
+              />
+            {:else}
+              <p>Sem arquivo anexado.</p>
+            {/if}
+          </div>
         </div>
 
-        <footer class="modal-footer">
-          <button class="secondary-button" on:click={closeModal}>Fechar</button>
-          <button class="primary-button" on:click={() => { if (selectedTcc) openEditModal(selectedTcc); }}>
-            Editar TCC
-          </button>
-        </footer>
+  {:else if modal === 'status' && selectedTcc}
+    <form id="status-form" class="status-form" onsubmit={saveStatus}>
+      <p class="status-title">{selectedTcc.titulo}</p>
 
-      {:else}
-        <form class="tcc-form" on:submit|preventDefault={saveTcc}>
+      <div class="detail-item">
+        <span>Status atual</span>
+        <div><StatusBadge status={selectedTcc.status} /></div>
+      </div>
+
+      <div class="form-group">
+        <label for="novo-status">Novo status</label>
+        <select id="novo-status" bind:value={novoStatus} disabled={saving}>
+          {#each STATUS_OPTIONS as option}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
+      </div>
+
+      {#if formError}
+        <p class="form-error" role="alert">{formError}</p>
+      {/if}
+    </form>
+  {:else if modal === 'create' || modal === 'edit'}
+    <form id="tcc-form" onsubmit={saveTcc}>
+      <fieldset class="tcc-form" disabled={saving}>
+        {#if missingReferences}
+          <p class="form-error full" role="alert">O cadastro exige pelo menos um aluno e um professor cadastrados.</p>
+        {/if}
+
           <div class="form-group full">
             <label for="titulo">Título do TCC *</label>
             <input id="titulo" bind:value={form.titulo} required maxlength="255" />
@@ -610,32 +704,35 @@
 
           <div class="form-group">
             <label for="aluno">Aluno *</label>
-            <select id="aluno" bind:value={form.aluno} required>
-              <option value="">Selecione o aluno</option>
-              {#each alunos as aluno}
-                <option value={aluno.id}>{aluno.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="aluno"
+              bind:value={form.aluno}
+              options={opcoesAlunos}
+              placeholder="Buscar aluno por nome ou matrícula..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="orientador">Orientador *</label>
-            <select id="orientador" bind:value={form.orientador} required>
-              <option value="">Selecione o orientador</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="orientador"
+              bind:value={form.orientador}
+              options={opcoesProfessores}
+              placeholder="Buscar orientador..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="coorientador">Coorientador</label>
-            <select id="coorientador" bind:value={form.coorientador}>
-              <option value="">Nenhum</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="coorientador"
+              bind:value={form.coorientador}
+              options={opcoesProfessores}
+              placeholder="Buscar coorientador..."
+              emptyLabel="Nenhum"
+            />
           </div>
 
           <div class="form-group">
@@ -666,80 +763,92 @@
             </select>
           </div>
 
-          <div class="form-group">
-            <label for="status">Status</label>
-            <select id="status" bind:value={form.status}>
-              {#each STATUS_OPTIONS as option}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
-          </div>
+          {#if modal === 'create'}
+            <div class="form-group">
+              <label for="status">Status</label>
+              <select id="status" bind:value={form.status}>
+                {#each STATUS_OPTIONS as option}
+                  <option value={option.value}>{option.label}</option>
+                {/each}
+              </select>
+            </div>
+          {/if}
 
           <div class="form-group">
             <label for="presidente">Presidente da banca *</label>
-            <select id="presidente" bind:value={form.presidente} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="presidente"
+              bind:value={form.presidente}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="primeiro_membro">Primeiro membro *</label>
-            <select id="primeiro_membro" bind:value={form.primeiro_membro} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="primeiro_membro"
+              bind:value={form.primeiro_membro}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group">
             <label for="segundo_membro">Segundo membro *</label>
-            <select id="segundo_membro" bind:value={form.segundo_membro} required>
-              <option value="">Selecione</option>
-              {#each professores as professor}
-                <option value={professor.id}>{professor.nome}</option>
-              {/each}
-            </select>
+            <SearchableSelect
+              id="segundo_membro"
+              bind:value={form.segundo_membro}
+              options={opcoesProfessores}
+              placeholder="Buscar professor..."
+              required
+            />
           </div>
 
           <div class="form-group full">
-            <label for="arquivo">Arquivo do TCC</label>
-            <input
-              id="arquivo"
-              type="file"
-              accept=".pdf,.doc,.docx"
-              on:change={handleFileChange}
-            />
-            <small>
-              {arquivo ? arquivo.name : 'Envio opcional. PDF, DOC ou DOCX.'}
-            </small>
+            {#if modal === 'edit' && (selectedTcc?.arquivo_bloqueado || selectedTcc?.status === '2')}
+              <p>O TCC já foi aprovado. O arquivo está bloqueado para alterações.</p>
+              {#if selectedTcc?.arquivo}
+                <DocumentLinks viewUrl={getFileUrl(selectedTcc.arquivo)} downloadUrl={getDownloadUrl(selectedTcc)} label="arquivo do TCC" />
+              {/if}
+            {:else}
+              <PdfUpload
+                bind:file={arquivo}
+                bind:error={fileError}
+                existingUrl={getFileUrl(selectedTcc?.arquivo)}
+                existingDownloadUrl={getDownloadUrl(selectedTcc)}
+                disabled={saving}
+              />
+            {/if}
           </div>
 
-          {#if errorMessage}
-            <div class="form-error full">{errorMessage}</div>
+          {#if formError}
+            <p class="form-error full" role="alert">{formError}</p>
           {/if}
+      </fieldset>
+    </form>
+  {/if}
 
-          <footer class="modal-footer full">
-            <button type="button" class="secondary-button" on:click={closeModal}>
-              Cancelar
-            </button>
+  <svelte:fragment slot="footer">
+    <button type="button" class="secondary-button" onclick={closeModal} disabled={saving}>
+      {modal === 'details' ? 'Fechar' : 'Cancelar'}
+    </button>
 
-            <button type="submit" class="primary-button" disabled={saving}>
-              {saving
-                ? 'Salvando...'
-                : editingId
-                  ? 'Salvar alterações'
-                  : 'Cadastrar TCC'}
-            </button>
-          </footer>
-        </form>
-      {/if}
-    </section>
-  </div>
-{/if}
+    {#if modal === 'details' && selectedTcc}
+      <button class="primary-button" onclick={() => selectedTcc && openEditModal(selectedTcc)}>Editar TCC</button>
+    {:else if modal === 'status' && selectedTcc}
+      <button type="submit" form="status-form" class="primary-button" disabled={saving || novoStatus === String(selectedTcc.status)}>
+        {saving ? 'Salvando...' : 'Salvar status'}
+      </button>
+    {:else}
+      <button type="submit" form="tcc-form" class="primary-button" disabled={saving || missingReferences || Boolean(fileError)}>
+        {saving ? 'Salvando...' : modal === 'edit' ? 'Salvar alterações' : 'Cadastrar TCC'}
+      </button>
+    {/if}
+  </svelte:fragment>
+</Modal>
 
 <style>
   .tcc-page {
@@ -918,40 +1027,12 @@
     color: var(--color-text-secondary);
   }
 
-  .status-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 9px;
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .status-draft {
-    background: #f0f1f0;
-    color: #65716b;
-  }
-
-  .status-sent {
-    background: #e5eff6;
-    color: #47738e;
-  }
-
-  .status-approved {
-    background: #e2f1e9;
-    color: #397568;
-  }
-
-  .status-rejected {
-    background: #f8e8e8;
-    color: #b85f5f;
-  }
-
   .row-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
+    min-width: 140px;
     white-space: nowrap;
   }
 
@@ -967,7 +1048,7 @@
     cursor: pointer;
   }
 
-  .action-button:hover {
+  .action-button:hover:not(:disabled) {
     background: var(--color-background);
   }
 
@@ -1025,7 +1106,9 @@
     background: var(--color-primary-hover);
   }
 
-  .primary-button:disabled {
+  .primary-button:disabled,
+  .secondary-button:disabled,
+  .action-button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -1053,6 +1136,12 @@
     cursor: pointer;
   }
 
+  .feedback .retry-button {
+    color: inherit;
+    font-size: inherit;
+    text-decoration: underline;
+  }
+
   .feedback.error,
   .form-error {
     background: rgba(201, 107, 107, 0.1);
@@ -1064,63 +1153,26 @@
     color: var(--color-success);
   }
 
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(20, 35, 30, 0.48);
-    overflow-y: auto;
-  }
-
-  .modal {
-    width: 100%;
-    max-width: 760px;
-    max-height: 90vh;
-    padding: 24px;
-    overflow-y: auto;
-    background: var(--color-surface);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
-  }
-
-  .modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 15px;
-    margin-bottom: 24px;
-  }
-
-  .modal-header h2 {
-    margin: 0;
-    color: var(--color-text);
-    font-family: 'Manrope', sans-serif;
-    font-size: 19px;
-  }
-
-  .modal-header p {
-    margin: 6px 0 0;
-    color: var(--color-text-secondary);
-    font-size: 12px;
-  }
-
-  .close-button {
-    border: none;
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: 25px;
-    cursor: pointer;
-  }
-
   .tcc-form,
   .details-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 17px;
+  }
+
+  .tcc-form {
+    min-width: 0;
+    border: 0;
+  }
+
+  .status-form {
+    display: grid;
+    gap: 16px;
+  }
+
+  .status-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
 
   .form-group {
@@ -1132,7 +1184,7 @@
 
   .form-group.full,
   .detail-item.full,
-  .modal-footer.full {
+  .form-error.full {
     grid-column: 1 / -1;
   }
 
@@ -1169,23 +1221,10 @@
     border-color: var(--color-secondary);
   }
 
-  .form-group small {
-    color: var(--color-text-secondary);
-    font-size: 11px;
-  }
-
   .form-error {
     padding: 11px;
     border-radius: var(--radius-sm);
     font-size: 12px;
-  }
-
-  .modal-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    padding-top: 12px;
-    margin-top: 8px;
   }
 
   .detail-item {
@@ -1209,36 +1248,96 @@
     overflow-wrap: anywhere;
   }
 
-  .detail-item a {
-    color: var(--color-primary);
-    font-size: 13px;
-  }
-
   @media (max-width: 1100px) {
     .summary-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 
+  
   @media (max-width: 700px) {
     .page-header {
       align-items: flex-start;
       flex-direction: column;
+      gap: 16px;
     }
 
+    .page-header h1 {
+      font-size: 23px;
+    }
+
+    .page-header p {
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .page-header .primary-button {
+      width: 100%;
+    }
+
+    /* Cards de indicadores */
     .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .summary-card {
+      padding: 18px;
+    }
+
+    .summary-card strong {
+      font-size: 25px;
+    }
+
+    /* Área de filtros */
+    .list-section {
+      padding: 14px;
     }
 
     .filters {
       align-items: stretch;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .filters input,
     .filters select {
-      flex: 1 1 100%;
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 auto;
+      box-sizing: border-box;
     }
 
+    .clear-button {
+      align-self: flex-start;
+    }
+
+    /* Tabela com rolagem horizontal */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      min-width: 850px;
+    }
+
+    .table-footer {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .pagination {
+      width: 100%;
+    }
+
+    .pagination button {
+      flex: 1;
+    }
+
+    /* Formulários e detalhes */
     .tcc-form,
     .details-grid {
       grid-template-columns: 1fr;
@@ -1246,17 +1345,31 @@
 
     .form-group.full,
     .detail-item.full,
-    .modal-footer.full {
+    .form-error.full {
       grid-column: auto;
     }
 
-    .table-footer {
-      align-items: flex-start;
+    .feedback {
       flex-direction: column;
     }
+  }
 
-    .modal {
-      padding: 18px;
+  @media (max-width: 400px) {
+    .page-header h1 {
+      font-size: 21px;
+    }
+
+    .summary-card {
+      padding: 16px;
+    }
+
+    .list-section {
+      padding: 11px;
+    }
+
+    .table-heading h2 {
+      font-size: 15px;
     }
   }
+
 </style>
